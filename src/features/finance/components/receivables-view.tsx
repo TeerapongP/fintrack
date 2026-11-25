@@ -1,0 +1,133 @@
+"use client";
+
+import { Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Badge, Button, Card, ConfirmModal, Empty, Field, Input, Modal, ProgressBar, DateInput } from "@/components/ui";
+import { formatDate } from "../domain/dates";
+import { bangkokToday } from "../domain/bangkok-time";
+import { formatTHB, parseBahtInput } from "../domain/money";
+import { isSettled, outstanding, receivedAmount, totalOutstanding } from "../domain/receivables";
+import type { Receivable } from "../domain/types";
+import { useStore } from "../store/store";
+import { useFinance } from "./hooks";
+import { clearErrors, pruneChangedErrors } from "@/components/form-errors";
+import { newId } from "@/lib/uuid";
+
+export function ReceivablesView() {
+  const { state } = useFinance();
+  const store = useStore();
+  const [adding, setAdding] = useState(false);
+  const [form, setForm] = useState({ person: "", description: "", amount: "", lentOn: bangkokToday(), dueDate: "" });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [dueInvalid, setDueInvalid] = useState(false);
+  const [lentInvalid, setLentInvalid] = useState(false);
+  const changeForm = (next: typeof form) => {
+    setErrors((e) => pruneChangedErrors(e, form, next));
+    setForm(next);
+  };
+  const [recv, setRecv] = useState<Receivable | null>(null);
+  const [recvAmount, setRecvAmount] = useState("");
+  const [recvOn, setRecvOn] = useState(bangkokToday());
+  const [del, setDel] = useState<Receivable | null>(null);
+
+  function add() {
+    const amount = parseBahtInput(form.amount);
+    const e: Record<string, string> = {};
+    if (!form.person.trim()) e.person = "ใส่ชื่อ";
+    if (amount === null || amount <= 0) e.amount = "จำนวนเงินไม่ถูกต้อง";
+    if (lentInvalid || !form.lentOn) e.lentOn = "กรอกวันที่ให้ยืมให้ถูกต้อง (ไม่เกินวันนี้)";
+    else if (form.lentOn > bangkokToday()) e.lentOn = "วันที่ให้ยืมต้องไม่เกินวันนี้";
+    if (dueInvalid) e.dueDate = "วันที่กำหนดคืนไม่ถูกต้อง";
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    const added = store.addReceivable({ id: newId(), person: form.person.trim(), description: form.description.trim(), principalSatang: amount!, lentOn: form.lentOn, dueDate: form.dueDate || null, createdAt: new Date().toISOString() });
+    if (!added) return;
+    store.toast("success", "เพิ่มลูกหนี้แล้ว");
+    setAdding(false);
+    setErrors({});
+    setDueInvalid(false);
+    setLentInvalid(false);
+    setForm({ person: "", description: "", amount: "", lentOn: bangkokToday(), dueDate: "" });
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-lg font-semibold">ลูกหนี้ (คนที่ติดเงินเรา)</h1>
+          <p className="text-xs text-muted">ค้างรับรวม <span className="num font-medium text-foreground">{formatTHB(totalOutstanding(state))}</span> · ไม่นับใน Cash Flow จนกว่าจะได้รับจริง</p>
+        </div>
+        <Button variant="primary" onClick={() => setAdding(true)}><Plus size={16} />เพิ่ม</Button>
+      </div>
+      <p className="text-xs text-muted">จดผ่าน LINE ได้ เช่น “เปา จ่ายหนี้ 150” ระบบจะหักยอดค้างให้</p>
+
+      {state.receivables.length === 0 ? <Empty title="ยังไม่มีลูกหนี้" hint="จดคนที่ยืมเงินเราเพื่อติดตามยอดค้างรับ" action={<Button variant="primary" onClick={() => setAdding(true)}><Plus size={16} />เพิ่มลูกหนี้รายแรก</Button>} /> : (
+        <div className="grid gap-3 md:grid-cols-2">
+          {state.receivables.map((r) => {
+            const left = outstanding(r, state.receivableRepayments);
+            const got = receivedAmount(r, state.receivableRepayments);
+            const reps = state.receivableRepayments.filter((x) => x.receivableId === r.id);
+            return (
+              <Card key={r.id}>
+                <div className="flex items-start justify-between">
+                  <div><p className="font-medium">{r.person}</p><p className="text-xs text-muted">{r.description || "-"} · ยืมเมื่อ {formatDate(r.lentOn)}{r.dueDate ? ` · กำหนด ${formatDate(r.dueDate)}` : ""}</p></div>
+                  <Badge tone={isSettled(r, state.receivableRepayments) ? "ok" : "warn"}>{isSettled(r, state.receivableRepayments) ? "จ่ายครบแล้ว" : "ค้างอยู่"}</Badge>
+                </div>
+                <p className="num mt-2 text-xl font-semibold">{formatTHB(left)}</p>
+                <p className="num text-xs text-muted">ให้ยืม {formatTHB(r.principalSatang)} · ได้คืนแล้ว {formatTHB(got)}</p>
+                <div className="mt-2"><ProgressBar value={(got / r.principalSatang) * 100} /></div>
+                {reps.length ? (
+                  <ul className="mt-3 divide-y divide-border text-xs">
+                    {reps.map((p) => (
+                      <li key={p.id} className="flex items-center justify-between py-1.5">
+                        <span className={p.voidedAt ? "line-through opacity-60" : ""}>{formatDate(p.receivedOn)} · {formatTHB(p.amountSatang)}{p.source === "line" ? " · LINE" : ""}</span>
+                        {!p.voidedAt ? <button className="text-danger-text" onClick={() => store.voidRepayment(p.id)}>ยกเลิก</button> : <span className="text-muted">ยกเลิกแล้ว</span>}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                <div className="mt-3 flex gap-2">
+                  {left > 0 ? <Button size="sm" variant="primary" onClick={() => { setRecv(r); setRecvAmount(""); setRecvOn(bangkokToday()); }}>บันทึกการรับคืน</Button> : null}
+                  <Button size="sm" variant={left === 0 ? "secondary" : "ghost"} onClick={() => setDel(r)}><Trash2 size={14} />{left === 0 ? "เอาออก" : "ลบ"}</Button>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      <Modal open={adding} title="เพิ่มลูกหนี้" onClose={() => setAdding(false)}>
+        <div className="grid gap-3">
+          <Field label="ชื่อ" error={errors.person}><Input value={form.person} onChange={(e) => changeForm({ ...form, person: e.target.value })} /></Field>
+          <Field label="รายละเอียด"><Input value={form.description} onChange={(e) => changeForm({ ...form, description: e.target.value })} /></Field>
+          <Field label="ยอดที่ให้ยืม (บาท)" error={errors.amount}><Input inputMode="decimal" value={form.amount} onChange={(e) => changeForm({ ...form, amount: e.target.value })} /></Field>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="วันที่ให้ยืม" error={errors.lentOn}><DateInput aria-label="วันที่ให้ยืม" value={form.lentOn} max={bangkokToday()} onChange={(v) => changeForm({ ...form, lentOn: v })} onInvalidChange={(invalid) => { if (!invalid) setErrors((e) => clearErrors(e, "lentOn")); setLentInvalid(invalid); }} /></Field>
+            <Field label="กำหนดคืน (ถ้ามี)" error={errors.dueDate}><DateInput aria-label="กำหนดคืน" value={form.dueDate} onChange={(v) => changeForm({ ...form, dueDate: v })} onInvalidChange={(invalid) => { if (!invalid) setErrors((e) => clearErrors(e, "dueDate")); setDueInvalid(invalid); }} /></Field>
+          </div>
+          <div className="flex justify-end gap-2"><Button onClick={() => setAdding(false)}>ยกเลิก</Button><Button variant="primary" onClick={add}>บันทึก</Button></div>
+        </div>
+      </Modal>
+
+      <Modal open={!!recv} title={`รับคืนจาก ${recv?.person ?? ""}`} onClose={() => setRecv(null)}>
+        {recv ? (
+          <div className="grid gap-3">
+            <p className="text-sm">ค้างอยู่ {formatTHB(outstanding(recv, state.receivableRepayments))}</p>
+            <Field label="จำนวนที่ได้รับ (บาท)"><Input inputMode="decimal" value={recvAmount} onChange={(e) => setRecvAmount(e.target.value)} /></Field>
+            <Field label="วันที่ได้รับ"><DateInput aria-label="วันที่ได้รับ" max={bangkokToday()} value={recvOn} onChange={setRecvOn} /></Field>
+            <div className="flex justify-end gap-2"><Button onClick={() => setRecv(null)}>ยกเลิก</Button><Button variant="primary" onClick={() => {
+              const v = parseBahtInput(recvAmount);
+              if (v === null) { store.toast("error", "จำนวนเงินไม่ถูกต้อง"); return; }
+              if (!recvOn || recvOn > bangkokToday()) { store.toast("error", "วันที่ไม่ถูกต้อง เลือกวันนี้หรือก่อนหน้า"); return; }
+              if (store.receive(recv.id, v, recvOn)) setRecv(null);
+            }}>บันทึก</Button></div>
+          </div>
+        ) : null}
+      </Modal>
+
+      <ConfirmModal open={!!del} danger title={del && isSettled(del, state.receivableRepayments) ? "เอารายการออก" : "ลบทั้งที่ยังค้างอยู่"} confirmLabel="ลบ"
+        body={del && (isSettled(del, state.receivableRepayments) ? <>{del.person} จ่ายครบแล้ว ลบรายการและประวัติการรับคืนออก ไม่สามารถกู้คืนได้</> : <>{del.person} ยังค้าง {formatTHB(outstanding(del, state.receivableRepayments))} การลบจะทำให้ยอดนี้หายไป ไม่สามารถกู้คืนได้</>)}
+        onConfirm={() => del && store.removeReceivable(del.id, !isSettled(del, state.receivableRepayments))} onClose={() => setDel(null)} />
+    </div>
+  );
+}

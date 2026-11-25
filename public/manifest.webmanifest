@@ -1,0 +1,9 @@
+{
+  "name": "FINTRACK",
+  "short_name": "FINTRACK",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#059669",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

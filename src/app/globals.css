@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --background: #fafafa;
+  --surface: #ffffff;
+  --surface-2: #f4f4f5;
+  --border: #e4e4e7;
+  --foreground: #18181b;
+  --muted: #63636b;
+  --accent: #047857;
+  --accent-soft: #d1fae5;
+  --accent-foreground: #ffffff;
+  --accent-strong: #047857;
+  --danger: #b91c1c;
+  --danger-foreground: #ffffff;
+  --warn: #b45309;
+  /* Text-only tokens: >= 4.5:1 on surface, surface-2 and their tinted badge backgrounds. */
+  --accent-text: #047857;
+  --danger-text: #b91c1c;
+  --warn-text: #92400e;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #09090b;
+  --surface: #121214;
+  --surface-2: #1c1c1f;
+  --border: #27272a;
+  --foreground: #f4f4f5;
+  --muted: #a1a1aa;
+  --accent: #34d399;
+  --accent-soft: #064e3b;
+  --accent-foreground: #052e16;
+  --accent-strong: #34d399;
+  --danger: #f87171;
+  --danger-foreground: #1c0505;
+  --warn: #fbbf24;
+  --accent-text: #34d399;
+  --danger-text: #f87171;
+  --warn-text: #fbbf24;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-strong: var(--accent-strong);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-warn: var(--warn);
+  --color-accent-text: var(--accent-text);
+  --color-danger-text: var(--danger-text);
+  --color-warn-text: var(--warn-text);
+  --font-sans: var(--font-inter), var(--font-thai), system-ui, sans-serif;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-inter), var(--font-thai), system-ui, sans-serif;
+}
+
+.num { font-variant-numeric: tabular-nums; }
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: var(--border); border-radius: 9999px; }
+*::-webkit-scrollbar-thumb:hover { background: var(--muted); }
