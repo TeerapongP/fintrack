@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toSatang } from "@/features/finance/domain/money";
+import { lumpNumber } from "@/features/finance/domain/receivables";
 import type { Receivable, ReceivableRepayment } from "@/features/finance/domain/types";
 import { applyLineCommand, parseLineMessage } from "@/features/line/commands";
 import { createNov2026State } from "./fixtures/nov-2026";
@@ -56,6 +57,37 @@ describe("parse add receivable", () => {
   });
 });
 
+describe("parse add receivable with ใหม่ and #n", () => {
+  it.each([
+    ["ให้ยืม เปา 500 ใหม่", { kind: "add_receivable", person: "เปา", amountSatang: 50000, forceNew: true }],
+    ["ให้ยืม เปา 500 บาท ใหม่", { kind: "add_receivable", person: "เปา", amountSatang: 50000, forceNew: true }],
+    ["ลูกหนี้ใหม่ พี่ เปา 1,000.50 ใหม่", { kind: "add_receivable", person: "พี่ เปา", amountSatang: 100050, forceNew: true }],
+    ["ให้ยืม ใหม่ 500", { kind: "add_receivable", person: "ใหม่", amountSatang: 50000 }],
+    ["ให้ยืม ใหม่ 500 ใหม่", { kind: "add_receivable", person: "ใหม่", amountSatang: 50000, forceNew: true }],
+    ["ให้ยืม เปา ใหม่ 500", { kind: "add_receivable", person: "เปา ใหม่", amountSatang: 50000 }],
+    ["ให้ยืม เปา #12 500", { kind: "add_receivable", person: "เปา", amountSatang: 50000, lump: 12 }],
+    ["ให้ยืม เปา #2 500 บาท", { kind: "add_receivable", person: "เปา", amountSatang: 50000, lump: 2 }],
+  ])("should parse %s", (text, expected) => {
+    expect(parseLineMessage(text)).toEqual(expected);
+  });
+
+  it.each([
+    ["ให้ยืม เปา ใหม่", "ต้องระบุยอดเงิน"],
+    ["ให้ยืม 500 ใหม่", "ต้องระบุชื่อ"],
+    ["ให้ยืม เปา #2 500 ใหม่", "ร่วมกับ"],
+    ["ให้ยืม เปา #0 500", "ลำดับก้อน"],
+    ["ให้ยืม เปา #x 500", "ลำดับก้อน"],
+    ["ให้ยืม เปา 2 500", "ไม่แน่ใจ"],
+    ["ให้ยืม เปา 2 #1 500", "ไม่แน่ใจ"],
+    ["ให้ยืม #1 500", "ต้องระบุชื่อ"],
+    ["ให้ยืม เปา #1 #2 500", "ห้ามมีคำที่ขึ้นต้นด้วย #"],
+  ])("should reply with a Thai error for %s", (text, expected) => {
+    const cmd = parseLineMessage(text);
+    expect(cmd.kind).toBe("invalid");
+    expect(cmd.kind === "invalid" && cmd.reply).toContain(expected);
+  });
+});
+
 describe("parse remove receivable", () => {
   it.each([
     ["ลบลูกหนี้ เปา", "เปา", false],
@@ -106,13 +138,69 @@ describe("apply add receivable", () => {
     expect(later.reply).toContain("05/03/2027");
   });
 
-  it("should add a second active receivable for the same name case-insensitively and say it is lump 2", () => {
+  it("should raise the principal of the single active receivable of the name instead of creating a second one", () => {
     const state = stateWith([lent("r1", "Pao", "6500")], [repaid("p1", "r1", "500")]);
     const r = run(state, "ให้ยืม pao 100");
     expect(r.ok).toBe(true);
+    expect(r.state.receivables).toHaveLength(1);
+    expect(r.state.receivables[0]).toMatchObject({ id: "r1", person: "Pao", principalSatang: 660000, lentOn: "2026-01-01" });
+    expect(r.state.receivableRepayments).toHaveLength(1);
+    expect(r.reply).toContain("เพิ่มยอดให้ยืม ฿100.00 ในก้อนเดิม");
+    expect(r.reply).toContain("ได้คืนแล้ว ฿500.00");
+    expect(r.reply).toContain("ค้าง ฿6,100.00");
+    expect(r.reply).toContain("ให้ยืม Pao 100 ใหม่");
+  });
+
+  it("should create a separate lump when the message ends with ใหม่, and say which lump it is", () => {
+    const state = stateWith([lent("r1", "Pao", "6500")]);
+    const r = run(state, "ให้ยืม pao 100 ใหม่");
+    expect(r.ok).toBe(true);
     expect(r.state.receivables).toHaveLength(2);
+    expect(r.state.receivables[0].principalSatang).toBe(650000);
     expect(r.reply).toContain("เป็นก้อนที่ 2 ของ pao");
     expect(r.reply).toContain("pao #2 จ่ายหนี้");
+  });
+
+  it("should refuse to raise a principal beyond the limit and leave the state alone", () => {
+    const state = stateWith([{ ...lent("r1", "เปา", "1"), principalSatang: Number.MAX_SAFE_INTEGER - 50 }]);
+    const r = run(state, "ให้ยืม เปา 100");
+    expect(r.ok).toBe(false);
+    expect(r.reply).toContain("เกินที่ระบบรองรับ");
+    expect(r.state.receivables[0].principalSatang).toBe(Number.MAX_SAFE_INTEGER - 50);
+  });
+
+  it("should list the lumps and ask for #n or ใหม่ when the name has several unpaid receivables", () => {
+    const state = stateWith([lent("r1", "เปา", "500"), { ...lent("r2", "เปา", "300"), createdAt: "2026-02-01T00:00:00Z" }]);
+    const r = run(state, "ให้ยืม เปา 100");
+    expect(r.ok).toBe(false);
+    expect(r.state.receivables.map((x) => x.principalSatang)).toEqual([50000, 30000]);
+    expect(r.reply).toContain("เปา #1 ให้ยืม ฿500.00");
+    expect(r.reply).toContain("เปา #2 ให้ยืม ฿300.00");
+    expect(r.reply).toContain("ให้ยืม เปา #1 <ยอด>");
+    expect(r.reply).toContain("ให้ยืม เปา <ยอด> ใหม่");
+  });
+
+  it("should add to the lump picked with #n, using the same number the web shows, and refuse a repaid or missing lump", () => {
+    const state = stateWith(
+      [lent("r1", "เปา", "500"), { ...lent("r2", "เปา", "300"), createdAt: "2026-02-01T00:00:00Z" }, { ...lent("r3", "เปา", "100"), createdAt: "2026-03-01T00:00:00Z" }],
+      [repaid("p3", "r3", "100")],
+    );
+    const ok = run(state, "ให้ยืม เปา #2 50");
+    expect(ok.ok).toBe(true);
+    expect(ok.state.receivables.map((x) => x.principalSatang)).toEqual([50000, 35000, 10000]);
+    expect(ok.reply).toContain("เปา #2");
+    expect(lumpNumber(ok.state, ok.state.receivables[1])).toBe(2);
+    const repaidLump = run(state, "ให้ยืม เปา #3 50");
+    expect(repaidLump.ok).toBe(false);
+    expect(repaidLump.reply).toContain("จ่ายครบแล้ว");
+    expect(repaidLump.reply).toContain("ใหม่");
+    expect(run(state, "ให้ยืม เปา #9 50").reply).toContain("ไม่มีก้อนที่ 9");
+    expect(run(state, "ให้ยืม ไม่มี #1 50").ok).toBe(false);
+  });
+
+  it("should never use a prefix of the name for #n", () => {
+    const state = stateWith([lent("r1", "เปา", "500")]);
+    expect(run(state, "ให้ยืม เป #1 50").ok).toBe(false);
   });
 
   it("should allow a new receivable when the same name is fully repaid, and repayment then targets the new one", () => {
@@ -252,7 +340,7 @@ describe("several receivables of one name", () => {
   it("should parse the selector without mixing it up with the name or amount", () => {
     expect(parseLineMessage("ลบลูกหนี้ เปา #2")).toEqual({ kind: "remove_receivable", person: "เปา", confirmed: false, lump: 2 });
     expect(parseLineMessage("ยืนยันลบลูกหนี้ พี่ เปา #12")).toEqual({ kind: "remove_receivable", person: "พี่ เปา", confirmed: true, lump: 12 });
-    expect(parseLineMessage("ให้ยืม เปา #2 500").kind).toBe("invalid");
+    expect(parseLineMessage("ให้ยืม เปา #2 500")).toEqual({ kind: "add_receivable", person: "เปา", amountSatang: 50000, lump: 2 });
   });
 
   it("should keep numbers stable after lump 1 is fully repaid", () => {

@@ -280,7 +280,7 @@ describe("(P3) raw rows with double spaces, odd case and edge spaces", () => {
 
   it("should number a lump added over LINE with the number the web computes for it", async () => {
     const env = await seeded();
-    const res = await env.say("ให้ยืม PAO   X 999");
+    const res = await env.say("ให้ยืม PAO   X 999 ใหม่");
     const web = await env.webState();
     const added = web.receivables.find((r) => r.principalSatang === 99900)!;
     expect(lumpNumber(web, added)).toBe(5);

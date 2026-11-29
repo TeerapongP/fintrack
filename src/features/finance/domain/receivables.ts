@@ -1,4 +1,5 @@
 import { bangkokToday } from "./bangkok-time";
+import { MAX_SATANG } from "./limits";
 import { sumSatang, type Satang } from "./money";
 import type { AppState, Receivable, ReceivableRepayment } from "./types";
 import { newId } from "@/lib/uuid";
@@ -139,4 +140,22 @@ export function lumpsNamed(state: Pick<AppState, "receivables">, person: string)
 export function lumpNumber(state: Pick<AppState, "receivables">, receivable: Receivable): number | null {
   const lumps = lumpsNamed(state, receivable.person);
   return lumps.length > 1 ? (lumps.find((l) => l.receivable.id === receivable.id)?.n ?? null) : null;
+}
+
+/** Adds `amountSatang` to a receivable's principal (money lent again to the same person). Never lowers it, never passes the exact-integer ceiling. */
+export function raisePrincipal(
+  state: AppState,
+  receivableId: string,
+  amountSatang: Satang,
+): { ok: true; state: AppState; principalSatang: Satang } | { ok: false; error: string } {
+  const rec = state.receivables.find((r) => r.id === receivableId);
+  if (!rec) return { ok: false, error: "ไม่พบรายการ" };
+  if (!Number.isInteger(amountSatang) || amountSatang <= 0) return { ok: false, error: "จำนวนเงินต้องมากกว่า 0" };
+  const principalSatang = rec.principalSatang + amountSatang;
+  if (!Number.isSafeInteger(principalSatang) || principalSatang > MAX_SATANG) return { ok: false, error: "ยอดให้ยืมรวมเกินที่ระบบรองรับ" };
+  return {
+    ok: true,
+    principalSatang,
+    state: { ...state, receivables: state.receivables.map((r) => (r.id === receivableId ? { ...r, principalSatang } : r)) },
+  };
 }

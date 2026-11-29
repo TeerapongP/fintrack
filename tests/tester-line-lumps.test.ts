@@ -141,7 +141,7 @@ describe("(a) link, add two lumps, repay one by #", () => {
     expect(first.reply).not.toContain("ก้อนที่");
     expect(principals(env)).toEqual([650000]);
 
-    const second = await env.say("ให้ยืม เปา 3000");
+    const second = await env.say("ให้ยืม เปา 3000 ใหม่");
     expect(second.reply).toContain("ก้อนที่ 2");
     expect(principals(env)).toEqual([650000, 300000]);
 
@@ -171,7 +171,7 @@ describe("(a) link, add two lumps, repay one by #", () => {
   ])("should accept the selector form %s", async (text, satang) => {
     const env = await setup();
     await env.say("ให้ยืม เปา 6500");
-    await env.say("ให้ยืม เปา 3000");
+    await env.say("ให้ยืม เปา 3000 ใหม่");
     const res = await env.say(text);
     expect(res.reply).toContain("บันทึกแล้ว");
     expect(env.repayments()).toHaveLength(1);
@@ -192,7 +192,7 @@ describe("(b) delete with confirmation across several lumps", () => {
   async function twoLumpsWithRepayments() {
     const env = await setup();
     await env.say("ให้ยืม เปา 6500");
-    await env.say("ให้ยืม เปา 3000");
+    await env.say("ให้ยืม เปา 3000 ใหม่");
     await env.say("เปา #1 จ่ายหนี้ 500");
     await env.say("เปา #2 จ่ายหนี้ 150");
     expect(env.repayments()).toHaveLength(2);
@@ -274,7 +274,7 @@ describe("(c) single repaid lump and unknown names", () => {
   it("should refuse a lump number that does not exist and list the lumps", async () => {
     const env = await setup();
     await env.say("ให้ยืม เปา 500");
-    await env.say("ให้ยืม เปา 600");
+    await env.say("ให้ยืม เปา 600 ใหม่");
     const res = await env.say("ยืนยันลบลูกหนี้ เปา #5 600");
     expect(res.reply).toContain("ไม่มีก้อนที่ 5");
     expect(env.receivables()).toHaveLength(2);
@@ -295,7 +295,7 @@ describe("(d) redelivery of the same LINE message id", () => {
   it("should neither error nor change anything when a confirmed delete is delivered twice", async () => {
     const env = await setup();
     await env.say("ให้ยืม เปา 6500");
-    await env.say("ให้ยืม เปา 3000");
+    await env.say("ให้ยืม เปา 3000 ใหม่");
     await env.say("เปา #2 จ่ายหนี้ 150");
     const first = await env.say("ยืนยันลบลูกหนี้ เปา #2 3000", "dup-del");
     const again = await env.say("ยืนยันลบลูกหนี้ เปา #2 3000", "dup-del");
@@ -308,7 +308,7 @@ describe("(d) redelivery of the same LINE message id", () => {
   it("should not delete the next lump when a delete is re-sent as a NEW message after renumbering", async () => {
     const env = await setup();
     await env.say("ให้ยืม เปา 6500");
-    await env.say("ให้ยืม เปา 3000");
+    await env.say("ให้ยืม เปา 3000 ใหม่");
     await env.say("ยืนยันลบลูกหนี้ เปา #1 6500");
     expect(principals(env)).toEqual([300000]);
     // The user repeats the same text: #1 is now the 3000 lump, the 6500 principal no longer matches.
@@ -322,7 +322,7 @@ describe("(e) typo names never write", () => {
   it.each(["เป #3 150", "เป #1 150", "เ #1 150", "เปาา #1 150", "เป #1 จ่ายหนี้ 150"])("should not write anything for %s", async (text) => {
     const env = await setup();
     await env.say("ให้ยืม เปา 6500");
-    await env.say("ให้ยืม เปา 3000");
+    await env.say("ให้ยืม เปา 3000 ใหม่");
     const snapshot = JSON.stringify([env.receivables(), env.repayments()]);
     const res = await env.say(text);
     expect(res.status).toBe(200);
@@ -486,6 +486,17 @@ describe("(i) amount and name edge cases through the webhook", () => {
     const env = await setup();
     await env.say("ให้ยืม Pao 500");
     const second = await env.say("ให้ยืม  pao   300");
-    expect(second.reply).toContain("ก้อนที่ 2");
+    // Merge behaviour: only one lump is unpaid, so the same debtor's second add raises it instead of creating lump 2.
+    expect(second.reply).toContain("เพิ่มยอดให้ยืม");
+    expect(second.reply).not.toContain("ก้อนที่ 2");
+    expect(env.receivables()).toHaveLength(1);
+    expect(env.receivables()[0]).toMatchObject({ person: "Pao", principal_satang: 80000 });
+    const third = await env.say("ให้ยืม PAO 20");
+    expect(third.reply).toContain("เพิ่มยอดให้ยืม");
+    expect(principals(env)).toEqual([82000]);
+    // "ใหม่" still separates a lump of the same debtor, whatever the case.
+    const separate = await env.say("ให้ยืม pAo 10 ใหม่");
+    expect(separate.reply).toContain("ก้อนที่ 2");
+    expect(principals(env)).toEqual([82000, 1000]);
   });
 });
