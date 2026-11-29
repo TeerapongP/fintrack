@@ -102,3 +102,41 @@ export function addReceivable(
   if (state.receivables.some((r) => r.id === receivable.id)) return { ok: false, error: "รายการนี้ถูกบันทึกแล้ว" };
   return { ok: true, state: { ...state, receivables: [...state.receivables, receivable] } };
 }
+
+/** A name as stored: trimmed, inner whitespace collapsed (what LINE already does to every message). */
+export const normalizePersonName = (person: string): string => person.trim().replace(/\s+/g, " ");
+
+/** The key two names are compared by on LINE and the web. It also collapses whitespace so older rows with double spaces still match. */
+export const nameKey = (person: string): string => normalizePersonName(person).toLowerCase();
+
+const createdTime = (r: Receivable): number => {
+  const time = Date.parse(r.createdAt);
+  return Number.isFinite(time) ? time : Number.POSITIVE_INFINITY;
+};
+
+/** By instant (so `Z` and `+00:00` mix safely), an unreadable or missing createdAt last, then by lower-cased id. */
+function compareCreated(a: Receivable, b: Receivable): number {
+  const x = createdTime(a);
+  const y = createdTime(b);
+  if (x !== y) return x < y ? -1 : 1;
+  const ida = a.id.toLowerCase();
+  const idb = b.id.toLowerCase();
+  return ida < idb ? -1 : ida > idb ? 1 : 0;
+}
+
+/**
+ * The receivables of one name (trimmed, spaces collapsed, case-insensitive), numbered from 1 by createdAt then id. Repaid ones keep their
+ * number, so repaying #1 changes nothing; deleting one renumbers the ones after it.
+ */
+export function lumpsNamed(state: Pick<AppState, "receivables">, person: string): { receivable: Receivable; n: number }[] {
+  return state.receivables
+    .filter((r) => nameKey(r.person) === nameKey(person))
+    .sort((a, b) => compareCreated(a, b))
+    .map((receivable, index) => ({ receivable, n: index + 1 }));
+}
+
+/** The `#n` of a receivable, or null when it is the only one of its name. LINE and the web both show exactly this number. */
+export function lumpNumber(state: Pick<AppState, "receivables">, receivable: Receivable): number | null {
+  const lumps = lumpsNamed(state, receivable.person);
+  return lumps.length > 1 ? (lumps.find((l) => l.receivable.id === receivable.id)?.n ?? null) : null;
+}

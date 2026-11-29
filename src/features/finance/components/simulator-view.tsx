@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis, ResponsiveContainer } from "recharts";
 import { AlertTriangle } from "lucide-react";
-import { Badge, Card, CardTitle, CheckRow, Empty, Field, Input, LinkButton, Select, SelectionBar } from "@/components/ui";
+import { Badge, Card, CardTitle, CheckRow, Empty, Field, Input, LinkButton, MoneyText, Select, SelectionBar } from "@/components/ui";
 import { monthLabel } from "../domain/dates";
 import { formatTHB, parseNonNegativeBahtInput, satangToBahtString, sumSatang } from "../domain/money";
 import { debtBalance } from "../domain/schedule";
@@ -58,7 +58,7 @@ export function SimulatorView() {
   const selectedDebts = open.filter((d) => selected[d.id] ?? true);
 
   const compare = result.rows.slice(0, 12).map((r, i) => ({ name: monthLabel(r.month, "short"), ก่อน: result.baselineRows[i].debtTotal, หลัง: r.debtTotal }));
-  const row = (label: string, value: string) => <div className="flex justify-between border-b border-border py-2 text-sm last:border-0"><span className="text-muted">{label}</span><span className="num font-medium">{value}</span></div>;
+  const row = (label: string, value: string) => <div className="flex justify-between border-b border-border py-2 text-sm last:border-0"><span className="min-w-0 text-muted">{label}</span><span className="num ml-3 text-right font-medium"><MoneyText text={value} /></span></div>;
 
   return (
     <div className="space-y-5">
@@ -126,7 +126,7 @@ export function SimulatorView() {
             <Card>
               <CardTitle>รายการที่ปิด</CardTitle>
               <ul className="divide-y divide-border text-sm">
-                {result.items.map((i) => <li key={i.debt.id} className="flex justify-between py-1.5"><span>{i.debt.name}</span><span className="num">{formatTHB(i.costSatang)} · ลด {formatTHB(i.reliefSatang)}/เดือน</span></li>)}
+                {result.items.map((i) => <li key={i.debt.id} className="flex justify-between py-1.5"><span className="min-w-0 [overflow-wrap:anywhere]">{i.debt.name}</span><span className="num shrink-0 pl-2 text-right">{formatTHB(i.costSatang)} · ลด {formatTHB(i.reliefSatang)}/เดือน</span></li>)}
               </ul>
             </Card>
           ) : null}

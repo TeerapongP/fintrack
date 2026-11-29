@@ -3,7 +3,7 @@
 import { Download, Plus, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { clearErrors, pruneChangedErrors } from "@/components/form-errors";
-import { Badge, Button, Card, CardTitle, CheckRow, ConfirmModal, Empty, Field, Input, Modal, MonthInput, Select } from "@/components/ui";
+import { Badge, Button, Card, CardTitle, CheckRow, ConfirmModal, Empty, Field, Input, Modal, MonthInput, Select, MODAL_FOOTER } from "@/components/ui";
 import { allCategories, DEBT_CATEGORY_ID } from "../domain/categories";
 import { shouldWarnUnpersisted, useSyncBackend } from "../data/sync";
 import { bangkokToday } from "../domain/bangkok-time";
@@ -158,7 +158,7 @@ function AddBudgetModal({ open, state, onClose }: { open: boolean; state: AppSta
           </ul>
           {errors.categoryIds ? <p className="text-xs text-danger-text">{errors.categoryIds}</p> : null}
         </div>
-        <div className="flex justify-end gap-2"><Button onClick={close}>ยกเลิก</Button><Button variant="primary" onClick={save}>เพิ่ม</Button></div>
+        <div className={MODAL_FOOTER}><Button onClick={close}>ยกเลิก</Button><Button variant="primary" onClick={save}>เพิ่ม</Button></div>
       </div>
     </Modal>
   );
@@ -265,8 +265,8 @@ function CategoryEditor({ categories }: { categories: Category[] }) {
       {categories.length === 0 ? <p className="mb-3 text-xs text-muted">ยังไม่มีหมวดหมู่เพิ่มเอง</p> : (
         <ul className="mb-3 divide-y divide-border text-sm">
           {categories.map((c) => (
-            <li key={c.id} className="flex items-center justify-between py-1.5">
-              <span>{c.name} <span className="text-xs text-muted">{c.type === "income" ? "รายรับ" : c.type === "expense" ? "รายจ่าย" : "ทั้งสอง"}</span></span>
+            <li key={c.id} className="flex items-center justify-between gap-2 py-1.5">
+              <span className="min-w-0 [overflow-wrap:anywhere]">{c.name} <span className="text-xs text-muted">{c.type === "income" ? "รายรับ" : c.type === "expense" ? "รายจ่าย" : "ทั้งสอง"}</span></span>
               <Button size="sm" variant="ghost" aria-label={`ลบ ${c.name}`} onClick={() => store.updateSettings({ customCategories: categories.filter((x) => x.id !== c.id) })}><Trash2 size={14} /></Button>
             </li>
           ))}

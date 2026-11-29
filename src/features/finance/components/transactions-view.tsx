@@ -3,7 +3,8 @@
 import { Pencil, Plus, Repeat, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { z } from "zod";
-import { Badge, Button, Card, CardTitle, ConfirmModal, Empty, DateInput, Field, Input, Modal, ProgressBar, Select, TimeInput } from "@/components/ui";
+import { Badge, Button, Card, CardTitle, ConfirmModal, Empty, DateInput, Field, Input, Modal, ProgressBar, Select, TimeInput, MODAL_FOOTER } from "@/components/ui";
+import { cn } from "@/lib/utils";
 import { allCategories, categoryName, PAYMENT_METHODS } from "../domain/categories";
 import { transactionsInMonth } from "../domain/cashflow";
 import { transactionErrorField } from "../domain/commands";
@@ -98,8 +99,8 @@ export function TransactionsView() {
           {summary.budgetLines.filter((l) => l.budgetSatang > 0 || l.actualSatang > 0).map((l) => (
             <div key={l.item.id}>
               <div className="mb-1 flex justify-between text-xs">
-                <span>{l.item.name}</span>
-                <span className="num text-muted">จริง {formatTHB(l.actualSatang)} / งบ {formatTHB(l.budgetSatang)}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{l.item.name}</span>
+                <span className="num shrink-0 text-muted">จริง {formatTHB(l.actualSatang)} / งบ {formatTHB(l.budgetSatang)}</span>
               </div>
               <ProgressBar value={l.budgetSatang ? (l.actualSatang / l.budgetSatang) * 100 : 100} tone={l.overSatang > 0 ? "danger" : "ok"} />
             </div>
@@ -122,9 +123,9 @@ export function TransactionsView() {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{categoryName(state, t.categoryId)} {t.recurrence !== "none" ? <Repeat size={12} className="inline text-muted" /> : null}</p>
                 <p className="truncate text-xs text-muted">{formatDateTime(t.occurredAt)} · {t.paymentMethod}{t.note ? ` · ${t.note}` : ""}</p>
-                {t.tags.length ? <div className="mt-1 flex gap-1">{t.tags.map((g) => <Badge key={g}>{g}</Badge>)}</div> : null}
+                {t.tags.length ? <div className="mt-1 flex flex-wrap gap-1">{t.tags.map((g) => <Badge key={g} className="min-w-0 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]">{g}</Badge>)}</div> : null}
               </div>
-              <span className={`num text-sm font-semibold ${t.type === "income" ? "text-accent-text" : ""}`}>{formatTHB(t.type === "income" ? t.amountSatang : -t.amountSatang, { sign: true })}</span>
+              <span className={`num shrink-0 whitespace-nowrap text-sm font-semibold ${t.type === "income" ? "text-accent-text" : ""}`}>{formatTHB(t.type === "income" ? t.amountSatang : -t.amountSatang, { sign: true })}</span>
               <button aria-label="แก้ไข" className="rounded-lg p-2 hover:bg-surface-2" onClick={() => edit(t)}><Pencil size={15} /></button>
               <button aria-label="ลบ" className="rounded-lg p-2 text-danger-text hover:bg-surface-2" onClick={() => setDel(t)}><Trash2 size={15} /></button>
             </li>
@@ -153,7 +154,7 @@ export function TransactionsView() {
               <Field label="ทำซ้ำ"><Select value={draft.recurrence} onChange={(e) => changeDraft({ ...draft, recurrence: e.target.value as Recurrence })}><option value="none">ไม่ทำซ้ำ</option><option value="weekly">ทุกสัปดาห์</option><option value="monthly">ทุกเดือน</option></Select></Field>
               {draft.recurrence !== "none" ? <Field label="ถึงวันที่ (ไม่บังคับ)" error={errors.recurrenceUntil}><DateInput aria-label="ถึงวันที่" value={draft.recurrenceUntil} onChange={(v) => changeDraft({ ...draft, recurrenceUntil: v })} onInvalidChange={(untilInvalid) => { if (!untilInvalid) setErrors((e) => clearErrors(e, "recurrenceUntil")); setDraft((d) => d && { ...d, untilInvalid }); }} /></Field> : null}
             </div>
-            <div className="flex justify-end gap-2 pt-2"><Button onClick={() => setDraft(null)}>ยกเลิก</Button><Button variant="primary" onClick={save}>บันทึก</Button></div>
+            <div className={cn(MODAL_FOOTER, "pt-2")}><Button onClick={() => setDraft(null)}>ยกเลิก</Button><Button variant="primary" onClick={save}>บันทึก</Button></div>
           </div>
         ) : null}
       </Modal>

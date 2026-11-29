@@ -188,6 +188,26 @@ describe("line webhook", () => {
     expect(sent.messages[0].text).toBe("บันทึกไม่สำเร็จ ข้อมูลบางรายการถูกปฏิเสธ ตรวจสอบในเว็บ");
   });
 
+  it("should release the claim and tell the user nothing was deleted when a repayment arrived elsewhere during a delete", async () => {
+    mocks.saveState.mockRejectedValue(
+      new SaveFailedError([{ table: "receivables", op: "delete", id: "r1", label: 'ลูกหนี้ "เปา"', detail: "held", code: "FT_CHILD_ELSEWHERE" }], null, 0),
+    );
+    const res = await POST(webhookRequest(lineBody("m1", "ยืนยันลบลูกหนี้ เปา")));
+    expect(res.status).toBe(200);
+    expect(mocks.deletes).toEqual(["line_processed_messages"]);
+    const sent = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(sent.messages[0].text).toContain("ยังไม่ได้ลบ");
+  });
+
+  it("should save a confirmed delete as a diff that drops the receivable and write no created-row marker", async () => {
+    const res = await POST(webhookRequest(lineBody("m1", "ยืนยันลบลูกหนี้ เปา")));
+    expect(res.status).toBe(200);
+    const [, , before, after] = mocks.saveState.mock.calls[0];
+    expect(before.receivables).toHaveLength(1);
+    expect(after.receivables).toHaveLength(0);
+    expect(mocks.updates.filter((u) => u.table === "receivables")).toEqual([]);
+  });
+
   const manyEvents = (count: number) =>
     JSON.stringify({
       events: Array.from({ length: count }, (_, i) => ({

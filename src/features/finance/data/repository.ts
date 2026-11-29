@@ -643,6 +643,15 @@ export async function saveState(
     const held = await parentsWithUnseenChildren(client, userId, child, column, doomed, seen);
     if (held.size === 0) continue;
     removedIds.set(parent, doomed.filter((id) => !held.has(id.toLowerCase())));
+    // The children go first (DELETE_ORDER); a held parent must keep the children this save knows about too.
+    // Limit: with `before === null` (only `known` ids, no `prev`) a known child has no parent column to look at, so it
+    // is not protected here. The webhook, the web path with a confirmed state and `mergeAgainstCloud` always have `prev`.
+    const heldChildren = new Set(
+      (prev?.[child] as Record<string, unknown>[] | undefined)
+        ?.filter((row) => held.has(String(row[column]).toLowerCase()))
+        .map((row) => String(row.id)),
+    );
+    removedIds.set(child, (removedIds.get(child) ?? []).filter((id) => !heldChildren.has(id)));
     for (const id of doomed.filter((doomedId) => held.has(doomedId.toLowerCase()))) {
       failures.push({
         table: parent, op: "delete", id, label: describeRow(parent, labelSource(parent, id), id),

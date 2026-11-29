@@ -20,7 +20,7 @@ const MONTH_NAMES = [
   "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม",
 ];
 const MONTH_SHORT = ["มค", "กพ", "มีค", "เมย", "พค", "มิย", "กค", "สค", "กย", "ตค", "พย", "ธค"];
-const AMOUNT_TOKEN = /^฿?(\d[\d,]*(?:\.\d{1,2})?)(?:บาท|฿)?$/;
+export const AMOUNT_TOKEN = /^฿?(\d[\d,]*(?:\.\d{1,2})?)(?:บาท|฿)?$/;
 const YEAR_MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/;
 
 function monthNameToNumber(token: string): number | null {

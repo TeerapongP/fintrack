@@ -13,10 +13,12 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "chromium", testIgnore: /mobile\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
+    // Evidence specs run from playwright.evidence.config.ts (desktop and mobile projects, videos, screenshots).
+    { name: "chromium", testIgnore: [/mobile\.spec\.ts/, /evidence\//], use: { ...devices["Desktop Chrome"] } },
     {
       name: "mobile",
       testMatch: /mobile\.spec\.ts/,
+      testIgnore: /evidence\//,
       use: { ...devices["Desktop Chrome"], viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true },
     },
   ],

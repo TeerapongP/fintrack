@@ -191,7 +191,8 @@ describe("deleting a parent that has children created elsewhere", () => {
 
     expect(db.table("debts").has(debt.id)).toBe(true);
     expect(db.table("debt_payments").has(uuid(7001))).toBe(true);
-    expect(db.table("debt_payments").has(ownPayment.id)).toBe(false);
+    // A held parent keeps the payments this tab knew about too; deleting them would leave the debt with a changed balance.
+    expect(db.table("debt_payments").has(ownPayment.id)).toBe(true);
     expect(db.table("user_settings").get(USER)?.min_reserve_satang).toBe(4242);
     expect(store.getState().syncStatus).toBe("error");
     expect(store.getState().syncMessage).toContain(`ข้ามการลบ หนี้ "${debt.code}" เพราะมีรายการชำระที่ไม่ได้มาจากหน้านี้ผูกอยู่ (เช่น LINE หรืออุปกรณ์อื่น) หรือบันทึกก่อนหน้ายังไม่ยืนยัน — โหลดหน้าใหม่แล้วลองอีกครั้ง`);

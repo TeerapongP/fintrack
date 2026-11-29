@@ -3,7 +3,8 @@
 import { CheckCircle2, History, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
-import { Badge, Button, Card, CheckRow, ConfirmModal, Empty, Field, Input, Modal, MonthInput, ProgressBar, Select } from "@/components/ui";
+import { Badge, Button, Card, CheckRow, ConfirmModal, Empty, Field, Input, Modal, MonthInput, ProgressBar, Select, MODAL_FOOTER } from "@/components/ui";
+import { cn } from "@/lib/utils";
 import { markInstallmentPaid, partialPay, payOffDebt, undoInstallment, undoPayment } from "../domain/commands";
 import { formatDateTime, monthLabel } from "../domain/dates";
 import { INT4_MAX, MAX_REMAINING_INSTALLMENTS } from "../domain/limits";
@@ -132,9 +133,11 @@ export function DebtsView() {
                     {slot?.status === "paid" ? <Button size="sm" onClick={() => setAction({ kind: "undo", debt: d })}><Undo2 size={14} />Undo</Button> : null}
                     {canPay ? <Button size="sm" onClick={() => setAction({ kind: "payoff", debt: d })}>Pay Off</Button> : null}
                     {canPay && d.allowPartial ? <Button size="sm" onClick={() => setAction({ kind: "partial", debt: d })}>ชำระบางส่วน</Button> : null}
-                    <Button size="sm" variant="ghost" onClick={() => setAction({ kind: "history", debt: d })}><History size={14} />ประวัติ</Button>
-                    <Button size="sm" variant="ghost" aria-label="แก้ไขหนี้" onClick={() => openEdit(d)}><Pencil size={14} /></Button>
-                    <Button size="sm" variant="ghost" aria-label="ลบหนี้" onClick={() => setAction({ kind: "delete", debt: d })}><Trash2 size={14} className="text-danger-text" /></Button>
+                    <div className="flex gap-1.5">
+                      <Button size="sm" variant="ghost" onClick={() => setAction({ kind: "history", debt: d })}><History size={14} />ประวัติ</Button>
+                      <Button size="sm" variant="ghost" aria-label="แก้ไขหนี้" onClick={() => openEdit(d)}><Pencil size={14} /></Button>
+                      <Button size="sm" variant="ghost" aria-label="ลบหนี้" onClick={() => setAction({ kind: "delete", debt: d })}><Trash2 size={14} className="text-danger-text" /></Button>
+                    </div>
                   </div>
                 </Card>
               );
@@ -161,7 +164,7 @@ export function DebtsView() {
               <Field label="ส่วนลดที่ผู้ให้บริการยืนยันแล้ว (ถ้ามี)" error={invalid ? "ส่วนลดไม่ถูกต้อง" : null}><Input inputMode="decimal" placeholder="0.00" value={discount} onChange={(e) => setDiscount(e.target.value)} /></Field>
               <p className="text-xs text-muted">ยอดที่ระบุรวมดอกเบี้ยแล้ว ระบบไม่สมมติว่าการปิดก่อนกำหนดจะประหยัดดอกเบี้ย ใส่ส่วนลดเฉพาะเมื่อยืนยันกับผู้ให้บริการแล้ว</p>
               <p>ต้องชำระ <b className="num">{formatTHB(invalid ? 0 : sum.balance - (disc ?? 0))}</b></p>
-              <div className="flex justify-end gap-2"><Button onClick={close}>ยกเลิก</Button><Button variant="primary" disabled={invalid} onClick={() => { store.run((s) => payOffDebt(s, a.debt.id, month, now(), disc ?? 0), "ปิดหนี้แล้ว"); close(); }}>ยืนยันปิดหนี้</Button></div>
+              <div className={MODAL_FOOTER}><Button onClick={close}>ยกเลิก</Button><Button variant="primary" disabled={invalid} onClick={() => { store.run((s) => payOffDebt(s, a.debt.id, month, now(), disc ?? 0), "ปิดหนี้แล้ว"); close(); }}>ยืนยันปิดหนี้</Button></div>
             </div>
           );
         })() : null}
@@ -172,7 +175,7 @@ export function DebtsView() {
           <div className="grid gap-3 text-sm">
             <p>{a.debt.name} คงเหลือ {formatTHB(sum.balance)}</p>
             <Field label="จำนวนเงิน (บาท)"><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
-            <div className="flex justify-end gap-2"><Button onClick={close}>ยกเลิก</Button><Button variant="primary" onClick={() => {
+            <div className={MODAL_FOOTER}><Button onClick={close}>ยกเลิก</Button><Button variant="primary" onClick={() => {
               const v = parseBahtInput(amount);
               if (v === null) { store.toast("error", "จำนวนเงินไม่ถูกต้อง"); return; }
               if (store.run((s) => partialPay(s, a.debt.id, month, v, now()), "บันทึกการชำระบางส่วนแล้ว")) close();
@@ -215,7 +218,7 @@ export function DebtsView() {
             </div>
             <CheckRow checked={draft.allowPartial} onChange={(v) => changeDraft({ ...draft, allowPartial: v })} label="รองรับชำระบางส่วน" />
             <CheckRow checked={draft.shortTerm} onChange={(v) => changeDraft({ ...draft, shortTerm: v })} label="นับเป็นหนี้ระยะสั้น" />
-            <div className="flex justify-end gap-2 pt-1"><Button onClick={() => setDraft(null)}>ยกเลิก</Button><Button variant="primary" onClick={saveDebt}>บันทึก</Button></div>
+            <div className={cn(MODAL_FOOTER, "pt-1")}><Button onClick={() => setDraft(null)}>ยกเลิก</Button><Button variant="primary" onClick={saveDebt}>บันทึก</Button></div>
           </div>
         ) : null}
       </Modal>

@@ -5,7 +5,7 @@ import { verifyLineSignature } from "@/features/line/signature";
 import {
   CLAIM_STALE_MS, EVENT_CONCURRENCY, groupEventsByUser, readBodyWithLimit, REPLY_TIMEOUT_MS, runBudgeted,
 } from "@/features/line/webhook-utils";
-import { isPermanentCode, loadState, SaveFailedError, saveState } from "@/features/finance/data/repository";
+import { CHILD_ELSEWHERE, isPermanentCode, loadState, SaveFailedError, saveState } from "@/features/finance/data/repository";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 
@@ -210,6 +210,7 @@ interface EventRun {
 
 const SAVE_REFUSED = "บันทึกไม่สำเร็จ ข้อมูลบางรายการถูกปฏิเสธ ตรวจสอบในเว็บ";
 const SAVE_OVER_PRINCIPAL = "บันทึกไม่สำเร็จ ยอดรับคืนรวมเกินยอดที่ให้ยืม (อาจมีคำสั่งอื่นบันทึกพร้อมกัน) ตรวจสอบในเว็บ";
+const DELETE_HELD = "ยังไม่ได้ลบ เพราะมีรายการรับคืนใหม่เข้ามาพร้อมกัน ตรวจสอบยอดแล้วพิมพ์คำสั่งลบอีกครั้ง";
 const NOT_SAVED_RESEND = "ยังไม่ได้บันทึก (ระบบขัดข้อง) ไม่มีรายการถูกเพิ่ม กรุณาส่งคำสั่งอีกครั้ง";
 const RESULT_UNCERTAIN = "ไม่แน่ใจว่าบันทึกสำเร็จหรือไม่ กรุณาตรวจสอบในเว็บแอปก่อนส่งคำสั่งซ้ำ";
 
@@ -284,6 +285,7 @@ async function handleCommand(admin: Admin, run: EventRun, userId: string, messag
       // released; with some rows written the claim stays so a redelivery cannot apply them twice.
       console.error("line command save refused", error.failures.length, error.written);
       if (error.written === 0) await releaseMessage(admin, userId, messageId);
+      if (error.failures.some((f) => f.code === CHILD_ELSEWHERE)) return DELETE_HELD;
       return error.failures.some((f) => f.table === "receivable_repayments" && f.code === "23514") ? SAVE_OVER_PRINCIPAL : SAVE_REFUSED;
     }
     // saveState may have partially written; keeping the claim stops a LINE redelivery from double-applying.

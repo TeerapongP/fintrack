@@ -11,7 +11,7 @@ import { FOCUSABLE, wrapTabIndex } from "./focus-trap";
 import { maskDate, maskMonth, maskTime, parseTime } from "./input-format";
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("rounded-xl border border-border bg-surface p-4", className)}>{children}</div>;
+  return <div className={cn("min-w-0 rounded-xl border border-border bg-surface p-4", className)}>{children}</div>;
 }
 
 export function CardTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
@@ -26,8 +26,8 @@ export function CardTitle({ children, right }: { children: ReactNode; right?: Re
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 const variants: Record<Variant, string> = {
   primary: "bg-accent-strong text-accent-foreground hover:opacity-90",
-  secondary: "border border-border bg-surface-2 hover:bg-border/60",
-  ghost: "hover:bg-surface-2",
+  secondary: "border border-border bg-surface-2 text-foreground hover:bg-border/60",
+  ghost: "text-foreground hover:bg-surface-2",
   danger: "bg-danger text-danger-foreground hover:opacity-90",
 };
 
@@ -38,7 +38,7 @@ export function Button({
     <button
       {...props}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition disabled:cursor-not-allowed disabled:opacity-40",
+        "inline-flex max-w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition disabled:cursor-not-allowed disabled:opacity-40",
         size === "sm" ? "min-h-8 px-2.5 text-xs" : "min-h-10 px-3.5 text-sm",
         variants[variant],
         className,
@@ -101,14 +101,14 @@ export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
   return <select {...props} {...wiring} className={cn(fieldCls, "text-foreground", props.className)} />;
 }
 
-export function Badge({ tone = "muted", children }: { tone?: "muted" | "ok" | "warn" | "danger"; children: ReactNode }) {
+export function Badge({ tone = "muted", children, className }: { tone?: "muted" | "ok" | "warn" | "danger"; children: ReactNode; className?: string }) {
   const tones = {
     muted: "bg-surface-2 text-muted",
     ok: "bg-accent-soft text-accent-text",
     warn: "bg-warn/15 text-warn-text",
     danger: "bg-danger/15 text-danger-text",
   };
-  return <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", tones[tone])}>{children}</span>;
+  return <span className={cn("inline-flex shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", tones[tone], className)}>{children}</span>;
 }
 
 export function ProgressBar({ value, tone = "ok" }: { value: number; tone?: "ok" | "warn" | "danger" }) {
@@ -169,14 +169,17 @@ export function Modal({ open, title, onClose, children }: { open: boolean; title
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between gap-2 px-5 pb-4 pt-5">
-          <h2 className="min-w-0 text-base font-semibold">{title}</h2>
+          <h2 className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">{title}</h2>
           <button autoFocus onClick={onClose} aria-label="ปิด" className="shrink-0 rounded-lg p-1.5 hover:bg-surface-2"><X size={18} /></button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">{children}</div>
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 [overflow-wrap:anywhere]">{children}</div>
       </div>
     </div>
   );
 }
+
+/** Footer of a dialog: buttons wrap onto their own row, and a label wider than the dialog wraps instead of overflowing. */
+export const MODAL_FOOTER = "flex flex-wrap justify-end gap-2 [&>button]:max-w-full [&>button]:whitespace-normal";
 
 /**
  * Three ways out, each with its own callback: `onConfirm` (the confirm button), `onCancel` (the cancel button) and
@@ -191,7 +194,7 @@ export function ConfirmModal({
   return (
     <Modal open={open} title={title} onClose={() => { onDismiss?.(); onClose?.(); }}>
       <div className="mb-5 text-sm text-muted">{body}</div>
-      <div className="flex justify-end gap-2">
+      <div className={MODAL_FOOTER}>
         <Button onClick={() => { onCancel?.(); onClose?.(); }}>{cancelLabel}</Button>
         <Button variant={danger ? "danger" : "primary"} onClick={() => { onConfirm(); onClose?.(); }}>{confirmLabel}</Button>
       </div>
@@ -199,11 +202,26 @@ export function ConfirmModal({
   );
 }
 
+const MONEY = /-?฿[\d,]+\.\d{2}/g;
+
+/** Text where every money amount (with its minus sign) is one unbreakable piece, so "-" never sits alone on a line. */
+export function MoneyText({ text }: { text: string }) {
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(MONEY)) {
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    parts.push(<span key={m.index} className="whitespace-nowrap">{m[0]}</span>);
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return <>{parts}</>;
+}
+
 export function Kpi({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "ok" | "warn" | "danger" }) {
   return (
     <Card>
       <p className="text-xs text-muted">{label}</p>
-      <p className={cn("num mt-1 text-xl font-semibold", tone === "danger" && "text-danger-text", tone === "warn" && "text-warn-text", tone === "ok" && "text-accent-text")}>{value}</p>
+      <p className={cn("num mt-1 text-lg font-semibold sm:text-xl", tone === "danger" && "text-danger-text", tone === "warn" && "text-warn-text", tone === "ok" && "text-accent-text")}><MoneyText text={value} /></p>
       {hint ? <p className="mt-0.5 text-xs text-muted">{hint}</p> : null}
     </Card>
   );
@@ -379,6 +397,13 @@ function CalendarPopover({
   onDismiss: () => void;
 }) {
   const gridRef = useRef<HTMLDivElement | null>(null);
+  // Keeps the popover inside the dialog (or the viewport): a field in the right-hand column slides it left.
+  const placePopover = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    const bound = node.closest('[role="dialog"]')?.getBoundingClientRect().right ?? window.innerWidth;
+    const over = node.getBoundingClientRect().right - Math.min(bound - 20, window.innerWidth - 8);
+    if (over > 0) node.style.marginLeft = `-${Math.ceil(over)}px`;
+  }, []);
   // The popover mounts only when it opens, so this stable ref callback moves focus to the grid exactly once per open.
   const mountGrid = useCallback((node: HTMLDivElement | null) => {
     gridRef.current = node;
@@ -409,6 +434,7 @@ function CalendarPopover({
   return (
     <div
       id={id}
+      ref={placePopover}
       role="group"
       aria-label="ปฏิทิน"
       onKeyDown={onKeyDown}
@@ -417,7 +443,7 @@ function CalendarPopover({
         const next = e.relatedTarget;
         if (next instanceof Node && !e.currentTarget.contains(next) && !e.currentTarget.parentElement?.contains(next)) onDismiss();
       }}
-      className="relative z-[56] mt-1 w-full max-w-72 rounded-lg border border-border bg-surface p-2 text-foreground shadow-sm"
+      className="relative z-[56] mt-1 w-full min-w-64 max-w-72 rounded-lg border border-border bg-surface p-2 text-foreground shadow-sm"
     >
       <div className="mb-1 flex items-center justify-between gap-1">
         <button type="button" aria-label="ปีก่อนหน้า" className={navButton} onClick={() => go(shiftMonths(focusIso, -12))}>«</button>

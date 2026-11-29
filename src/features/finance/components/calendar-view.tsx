@@ -109,8 +109,8 @@ export function CalendarView() {
               <ul className="divide-y divide-border text-sm">
                 {upcoming.map((e) => (
                   <li key={e.id} className="flex items-center justify-between gap-2 py-2">
-                    <span className="flex items-center gap-2"><Badge tone="muted">{dateText(e.day)}</Badge>{e.label}</span>
-                    <span className="num font-medium">{e.amountSatang === null ? "-" : formatTHB(e.amountSatang)}</span>
+                    <span className="flex min-w-0 items-center gap-2 [overflow-wrap:anywhere]"><Badge tone="muted">{dateText(e.day)}</Badge><span className="min-w-0">{e.label}</span></span>
+                    <span className="num shrink-0 whitespace-nowrap font-medium">{e.amountSatang === null ? "-" : formatTHB(e.amountSatang)}</span>
                   </li>
                 ))}
               </ul>
@@ -128,9 +128,9 @@ export function CalendarView() {
             <p className="mb-2 text-xs text-muted">ระบบไม่เดาวันครบกำหนดให้ กรุณาระบุในหน้า หนี้สิน หรือ ตั้งค่า เพื่อให้แสดงบนปฏิทิน</p>
             <ul className="divide-y divide-border text-sm">
               {unknown.map((u) => (
-                <li key={u.id} className="flex flex-col gap-0.5 py-2 sm:flex-row sm:items-center sm:justify-between">
-                  <span>{u.label}</span>
-                  <span className="text-xs text-muted">{u.hint}</span>
+                <li key={u.id} className="flex min-w-0 flex-col gap-0.5 py-2 sm:flex-row sm:items-center sm:justify-between">
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{u.label}</span>
+                  <span className="min-w-0 text-xs text-muted [overflow-wrap:anywhere]">{u.hint}</span>
                 </li>
               ))}
             </ul>
@@ -144,8 +144,8 @@ export function CalendarView() {
 function EventRow({ event }: { event: CalendarEvent }) {
   return (
     <li className="flex items-center justify-between gap-2 py-2">
-      <span className="flex items-center gap-2"><span className={cn("h-2 w-2 rounded-full", DIRECTION_DOT[event.direction])} />{event.label}</span>
-      <span className="num font-medium">{event.amountSatang === null ? DIRECTION_LABEL[event.direction] : formatTHB(event.amountSatang)}</span>
+      <span className="flex min-w-0 items-center gap-2 [overflow-wrap:anywhere]"><span className={cn("h-2 w-2 shrink-0 rounded-full", DIRECTION_DOT[event.direction])} /><span className="min-w-0">{event.label}</span></span>
+      <span className="num shrink-0 whitespace-nowrap font-medium">{event.amountSatang === null ? DIRECTION_LABEL[event.direction] : formatTHB(event.amountSatang)}</span>
     </li>
   );
 }

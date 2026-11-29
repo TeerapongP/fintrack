@@ -2,7 +2,7 @@
 
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { Badge, Button, Card, ConfirmModal, Empty, Field, Input, Modal, ProgressBar } from "@/components/ui";
+import { Badge, Button, Card, ConfirmModal, Empty, Field, Input, Modal, ProgressBar, MODAL_FOOTER } from "@/components/ui";
 import { actualSavings } from "../domain/cashflow";
 import { monthLabel } from "../domain/dates";
 import { debtFreeMonth } from "../domain/forecast";
@@ -39,7 +39,7 @@ export function GoalsView() {
     <div className="space-y-5">
       <div className="flex items-center justify-between">
         <div><h1 className="text-lg font-semibold">เป้าหมายเงินออม</h1><p className="text-xs text-muted">เงินออมจริงตอนนี้ {formatTHB(savings)} · Emergency Fund ทุกระดับคือ milestone ของเงินก้อนเดียวกัน ไม่นับซ้ำ</p></div>
-        <Button variant="primary" onClick={() => setAdding(true)}><Plus size={16} />เพิ่มเป้าหมาย</Button>
+        <Button variant="primary" className="shrink-0" onClick={() => setAdding(true)}><Plus size={16} />เพิ่มเป้าหมาย</Button>
       </div>
       {goals.length === 0 ? <Empty title="ยังไม่มีเป้าหมาย" hint="ตั้งเป้าหมายเงินออม เช่น กองทุนฉุกเฉินหรือเงินดาวน์" action={<Button variant="primary" onClick={() => setAdding(true)}><Plus size={16} />เพิ่มเป้าหมายแรก</Button>} /> : (
         <div className="grid gap-3 md:grid-cols-2">
@@ -53,7 +53,7 @@ export function GoalsView() {
             return (
               <Card key={g.id}>
                 <div className="flex items-start justify-between gap-2">
-                  <p className="font-medium">{g.name}</p>
+                  <p className="min-w-0 font-medium [overflow-wrap:anywhere]">{g.name}</p>
                   <div className="flex items-center gap-1">{done ? <Badge tone="ok">สำเร็จ</Badge> : debtFree?.status === "empty" ? <Badge tone="muted">ยังไม่เริ่ม</Badge> : null}{g.kind === "custom" ? <button aria-label="ลบเป้าหมาย" onClick={() => setDel(g)} className="rounded p-1 text-danger-text hover:bg-surface-2"><Trash2 size={14} /></button> : null}</div>
                 </div>
                 <dl className="mt-2 grid grid-cols-2 gap-y-1 text-xs text-muted">
@@ -74,7 +74,7 @@ export function GoalsView() {
         <div className="grid gap-3">
           <Field label="ชื่อเป้าหมาย"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
           <Field label="จำนวนเงินเป้าหมาย (บาท)"><Input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} /></Field>
-          <div className="flex justify-end gap-2"><Button onClick={() => setAdding(false)}>ยกเลิก</Button><Button variant="primary" onClick={() => {
+          <div className={MODAL_FOOTER}><Button onClick={() => setAdding(false)}>ยกเลิก</Button><Button variant="primary" onClick={() => {
             const t = parseBahtInput(target);
             if (!name.trim() || t === null || t <= 0) { store.toast("error", "กรอกชื่อและจำนวนเงินให้ถูกต้อง"); return; }
             store.upsertGoal({ id: newId(), name: name.trim(), kind: "custom", targetSatang: t, sortOrder: state.goals.length });
