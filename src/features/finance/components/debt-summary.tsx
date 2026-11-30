@@ -40,7 +40,7 @@ function styleFor(key: string, uncategorized: boolean, fallbackIndex: number): S
   return { accent: FALLBACK_ACCENTS[fallbackIndex % FALLBACK_ACCENTS.length], icon: Landmark };
 }
 
-export interface DebtItemRow { debt: Debt; balance: number; remainingInstallments: number }
+export interface DebtItemRow { debt: Debt; balance: number; remainingInstallments: number; totalInstallments: number }
 export type DebtTerm = "short" | "long";
 export interface DebtGroupRow {
   key: string;
@@ -53,6 +53,8 @@ export interface DebtGroupRow {
   monthly: number;
   /** Share of total outstanding debt, 0-100. */
   share: number;
+  /** Repayment progress of the group's active debts, 0-100, weighted by monthly amount. */
+  progress: number;
 }
 export interface DebtOverview {
   totalBalance: number; totalMonthly: number; activeCount: number; groups: DebtGroupRow[];
@@ -65,6 +67,20 @@ export interface DebtOverview {
 }
 export interface DebtAggregate { balance: number; monthly: number; count: number }
 
+/**
+ * Amount-weighted repayment progress (0-100) of a group's active debts, using the same counts as `summarizeDebt`:
+ * done = totalInstallments - remainingInstallments, so a single-debt group equals `progressPct` before rounding.
+ * A debt without a known total uses its remaining count at load time as the total (as `summarizeDebt` does).
+ */
+function groupProgress(items: DebtItemRow[]): number {
+  let done = 0; let total = 0;
+  for (const i of items) {
+    done += (i.totalInstallments - i.remainingInstallments) * i.debt.monthlyPaymentSatang;
+    total += i.totalInstallments * i.debt.monthlyPaymentSatang;
+  }
+  return total > 0 ? Math.min(100, Math.max(0, (done / total) * 100)) : 0;
+}
+
 /** Active debts (balance > 0) grouped by provider. Everything is derived from the debts and payments passed in. */
 export function buildDebtOverview(state: Pick<AppState, "debts" | "payments">): DebtOverview {
   const byKey = new Map<string, { term: DebtTerm; label: string; uncategorized: boolean; items: DebtItemRow[] }>();
@@ -76,7 +92,7 @@ export function buildDebtOverview(state: Pick<AppState, "debts" | "payments">): 
     const term: DebtTerm = debt.shortTerm ? "short" : "long";
     const key = `${term}:${provider === null ? "" : provider.toLowerCase()}`;
     const entry = byKey.get(key) ?? { term, label: provider ?? UNCATEGORIZED_LABEL, uncategorized, items: [] };
-    entry.items.push({ debt, balance: s.balance, remainingInstallments: s.remainingInstallments });
+    entry.items.push({ debt, balance: s.balance, remainingInstallments: s.remainingInstallments, totalInstallments: s.totalInstallments });
     byKey.set(key, entry);
   }
   const totals = [...byKey.entries()].map(([key, e]) => ({
@@ -97,6 +113,7 @@ export function buildDebtOverview(state: Pick<AppState, "debts" | "payments">): 
       items: g.items.sort((a, b) => b.balance - a.balance),
       balance: g.balance, monthly: g.monthly,
       share: totalBalance > 0 ? (g.balance / totalBalance) * 100 : 0,
+      progress: groupProgress(g.items),
     };
   });
   const byTerm: DebtOverview["byTerm"] = { short: { balance: 0, monthly: 0, count: 0 }, long: { balance: 0, monthly: 0, count: 0 } };
@@ -198,6 +215,7 @@ export function DebtSummary({ state, monthlyIncome }: { state: Pick<AppState, "d
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{g.label}</p>
                     <p className="text-xs text-muted">{g.items.length} รายการที่ผ่อนอยู่</p>
+                    <p className="text-[11px] text-muted" title={`คิดเป็น ${formatShare(g.share)} ของหนี้ทั้งหมด`}>คิดเป็น {formatShare(g.share)} ของหนี้ทั้งหมด</p>
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="num font-semibold">{formatTHB(g.balance)}</p>
@@ -206,10 +224,10 @@ export function DebtSummary({ state, monthlyIncome }: { state: Pick<AppState, "d
                   <ChevronDown size={16} aria-hidden className={cn("mt-1 shrink-0 text-muted transition-transform", isOpen && "rotate-180")} />
                 </div>
                 <div className="mt-3 flex items-center gap-2">
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
-                    <div className={cn("h-full rounded-full", ACCENT[g.accent].bar)} style={{ width: `${g.share}%` }} />
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2" role="img" aria-label={`ผ่อนแล้ว ${formatShare(g.progress)}`}>
+                    <div className={cn("h-full rounded-full", ACCENT[g.accent].bar)} style={{ width: `${g.progress}%` }} />
                   </div>
-                  <span className="num w-10 shrink-0 text-right text-xs text-muted">{formatShare(g.share)}</span>
+                  <span className="num shrink-0 text-right text-xs text-muted">ผ่อนแล้ว {formatShare(g.progress)}</span>
                 </div>
               </button>
               {isOpen ? (
