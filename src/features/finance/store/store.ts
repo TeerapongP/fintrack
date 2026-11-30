@@ -106,6 +106,8 @@ export interface Store {
   addReceivable: (r: Receivable) => boolean;
   receive: (id: string, amountSatang: number, on: string) => boolean;
   removeReceivable: (id: string, force: boolean) => boolean;
+  /** Validates in the domain (see `updateReceivable`); toasts the Thai error and returns false when rejected. */
+  updateReceivable: (id: string, patch: rcv.ReceivablePatch) => boolean;
   voidRepayment: (id: string) => void;
   acceptMigration: () => Promise<void>;
   /** Dismissal without a decision: nothing is remembered. */
@@ -311,6 +313,14 @@ export function createFintrackStore(
         if (!r.ok) return fail(r.error);
         if (!commit(r.state)) return false;
         get().toast("success", "บันทึกการรับคืนแล้ว");
+        return true;
+      },
+      updateReceivable: (id, patch) => {
+        syncToday();
+        const res = rcv.updateReceivable(get().state, id, patch, clock());
+        if (!res.ok) return fail(res.error);
+        if (!commit(res.state)) return false;
+        get().toast("success", "แก้ไขลูกหนี้แล้ว");
         return true;
       },
       removeReceivable: (id, force) => {

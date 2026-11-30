@@ -1,6 +1,6 @@
 import { bangkokToday } from "./bangkok-time";
 import { MAX_SATANG } from "./limits";
-import { sumSatang, type Satang } from "./money";
+import { formatTHB, sumSatang, type Satang } from "./money";
 import type { AppState, Receivable, ReceivableRepayment } from "./types";
 import { newId } from "@/lib/uuid";
 
@@ -157,5 +157,53 @@ export function raisePrincipal(
     ok: true,
     principalSatang,
     state: { ...state, receivables: state.receivables.map((r) => (r.id === receivableId ? { ...r, principalSatang } : r)) },
+  };
+}
+
+export type ReceivableEditField = "principal" | "lentOn" | "dueDate" | "description" | "general";
+
+export interface ReceivablePatch {
+  description?: string;
+  principalSatang?: Satang;
+  lentOn?: string;
+  dueDate?: string | null;
+}
+
+/**
+ * Edits the description, principal, lent date or due date of one receivable. The person, id, createdAt and repayments never change
+ * (so the `#n` numbering and LINE matching stay put). The principal may not drop below what was already received, mirroring the database
+ * trigger `receivables_principal_covers_repayments`. `today` is the Bangkok calendar date.
+ */
+export function updateReceivable(
+  state: AppState,
+  receivableId: string,
+  patch: ReceivablePatch,
+  today: string = bangkokToday(),
+): { ok: true; state: AppState; receivable: Receivable } | { ok: false; error: string; field: ReceivableEditField } {
+  const rec = state.receivables.find((r) => r.id === receivableId);
+  if (!rec) return { ok: false, error: "ไม่พบรายการ", field: "general" };
+  const next: Receivable = {
+    ...rec,
+    description: patch.description?.trim() ?? rec.description,
+    principalSatang: patch.principalSatang ?? rec.principalSatang,
+    lentOn: patch.lentOn ?? rec.lentOn,
+    dueDate: patch.dueDate === undefined ? rec.dueDate : patch.dueDate,
+  };
+  if (!Number.isInteger(next.principalSatang) || next.principalSatang <= 0) return { ok: false, error: "จำนวนเงินต้องมากกว่า 0", field: "principal" };
+  if (next.principalSatang > MAX_SATANG) return { ok: false, error: "ยอดให้ยืมเกินที่ระบบรองรับ", field: "principal" };
+  const received = receivedAmount(rec, state.receivableRepayments);
+  if (next.principalSatang < received) {
+    return { ok: false, error: `ยอดที่ให้ยืมต้องไม่ต่ำกว่ายอดที่ได้รับคืนแล้ว ${formatTHB(received)}`, field: "principal" };
+  }
+  if (!isIsoDate(next.lentOn)) return { ok: false, error: "วันที่ให้ยืมไม่ถูกต้อง", field: "lentOn" };
+  if (next.lentOn !== rec.lentOn && next.lentOn > today) return { ok: false, error: "วันที่ให้ยืมต้องไม่เป็นวันในอนาคต", field: "lentOn" };
+  if (next.dueDate !== null) {
+    if (!isIsoDate(next.dueDate)) return { ok: false, error: "วันที่กำหนดรับคืนไม่ถูกต้อง", field: "dueDate" };
+    if (next.dueDate < next.lentOn) return { ok: false, error: "กำหนดคืนต้องไม่ก่อนวันที่ให้ยืม", field: "dueDate" };
+  }
+  return {
+    ok: true,
+    receivable: next,
+    state: { ...state, receivables: state.receivables.map((r) => (r.id === receivableId ? next : r)) },
   };
 }

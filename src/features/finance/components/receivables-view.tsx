@@ -1,12 +1,12 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Badge, Button, Card, ConfirmModal, Empty, Field, Input, Modal, ProgressBar, DateInput, MODAL_FOOTER } from "@/components/ui";
 import { formatDate } from "../domain/dates";
 import { bangkokToday } from "../domain/bangkok-time";
-import { formatTHB, parseBahtInput } from "../domain/money";
-import { isSettled, lumpNumber, normalizePersonName, outstanding, receivedAmount, totalOutstanding } from "../domain/receivables";
+import { formatTHB, parseBahtInput, satangToBahtString } from "../domain/money";
+import { isSettled, lumpNumber, normalizePersonName, outstanding, receivedAmount, totalOutstanding, updateReceivable } from "../domain/receivables";
 import type { Receivable } from "../domain/types";
 import { useStore } from "../store/store";
 import { useFinance } from "./hooks";
@@ -29,6 +29,49 @@ export function ReceivablesView() {
   const [recvAmount, setRecvAmount] = useState("");
   const [recvOn, setRecvOn] = useState(bangkokToday());
   const [del, setDel] = useState<Receivable | null>(null);
+  const [editing, setEditing] = useState<Receivable | null>(null);
+  const [editForm, setEditForm] = useState({ description: "", amount: "", lentOn: "", dueDate: "" });
+  const [editErrors, setEditErrors] = useState<Record<string, string>>({});
+  const [editDueInvalid, setEditDueInvalid] = useState(false);
+  const [editLentInvalid, setEditLentInvalid] = useState(false);
+  const changeEditForm = (next: typeof editForm) => {
+    setEditErrors((e) => pruneChangedErrors(e, editForm, next));
+    setEditForm(next);
+  };
+
+  function openEdit(r: Receivable) {
+    setEditing(r);
+    setEditForm({ description: r.description, amount: satangToBahtString(r.principalSatang), lentOn: r.lentOn, dueDate: r.dueDate ?? "" });
+    setEditErrors({});
+    setEditDueInvalid(false);
+    setEditLentInvalid(false);
+  }
+
+  function saveEdit() {
+    if (!editing) return;
+    const amount = parseBahtInput(editForm.amount);
+    const e: Record<string, string> = {};
+    if (amount === null || amount <= 0) e.amount = "จำนวนเงินไม่ถูกต้อง";
+    if (editLentInvalid || !editForm.lentOn) e.lentOn = "กรอกวันที่ให้ยืมให้ถูกต้อง (ไม่เกินวันนี้)";
+    if (editDueInvalid) e.dueDate = "วันที่กำหนดคืนไม่ถูกต้อง";
+    // The domain re-checks everything; run it here so each message lands on its own field instead of a toast.
+    if (!Object.keys(e).length) {
+      const res = updateReceivable(state, editing.id, { description: editForm.description, principalSatang: amount!, lentOn: editForm.lentOn, dueDate: editForm.dueDate || null });
+      if (!res.ok) {
+        if (res.field === "general") {
+          // e.g. the receivable was removed elsewhere: the store call shows the same message as a toast.
+          store.updateReceivable(editing.id, { description: editForm.description });
+          setEditing(null);
+          return;
+        }
+        const key = { principal: "amount", lentOn: "lentOn", dueDate: "dueDate", description: "description" }[res.field];
+        e[key] = res.error;
+      }
+    }
+    setEditErrors(e);
+    if (Object.keys(e).length) return;
+    if (store.updateReceivable(editing.id, { description: editForm.description, principalSatang: amount!, lentOn: editForm.lentOn, dueDate: editForm.dueDate || null })) setEditing(null);
+  }
 
   const lumpLabel = (r: Receivable | null): string => {
     const n = r ? lumpNumber(state, r) : null;
@@ -98,6 +141,7 @@ export function ReceivablesView() {
                 ) : null}
                 <div className="mt-3 flex gap-2">
                   {left > 0 ? <Button size="sm" variant="primary" onClick={() => { setRecv(r); setRecvAmount(""); setRecvOn(bangkokToday()); }}>บันทึกการรับคืน</Button> : null}
+                  <Button size="sm" variant="ghost" aria-label="แก้ไขลูกหนี้" onClick={() => openEdit(r)}><Pencil size={14} /></Button>
                   <Button size="sm" variant={left === 0 ? "secondary" : "ghost"} onClick={() => setDel(r)}><Trash2 size={14} />{left === 0 ? "เอาออก" : "ลบ"}</Button>
                 </div>
               </Card>
@@ -117,6 +161,21 @@ export function ReceivablesView() {
           </div>
           <div className={MODAL_FOOTER}><Button onClick={() => setAdding(false)}>ยกเลิก</Button><Button variant="primary" onClick={add}>บันทึก</Button></div>
         </div>
+      </Modal>
+
+      <Modal open={!!editing} title={`แก้ไขลูกหนี้ ${editing?.person ?? ""}${lumpLabel(editing)}`} onClose={() => setEditing(null)}>
+        {editing ? (
+          <div className="grid gap-3">
+            <p className="text-xs text-muted [overflow-wrap:anywhere]">ชื่อ: {editing.person} · ถ้าต้องการเปลี่ยนชื่อ ให้ลบแล้วเพิ่มใหม่</p>
+            <Field label="รายละเอียด" error={editErrors.description}><Input value={editForm.description} onChange={(e) => changeEditForm({ ...editForm, description: e.target.value })} /></Field>
+            <Field label="ยอดที่ให้ยืม (บาท)" error={editErrors.amount}><Input inputMode="decimal" value={editForm.amount} onChange={(e) => changeEditForm({ ...editForm, amount: e.target.value })} /></Field>
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="วันที่ให้ยืม" error={editErrors.lentOn}><DateInput aria-label="วันที่ให้ยืม" value={editForm.lentOn} max={bangkokToday()} onChange={(v) => changeEditForm({ ...editForm, lentOn: v })} onInvalidChange={(invalid) => { if (!invalid) setEditErrors((e) => clearErrors(e, "lentOn")); setEditLentInvalid(invalid); }} /></Field>
+              <Field label="กำหนดคืน (ถ้ามี)" error={editErrors.dueDate}><DateInput aria-label="กำหนดคืน" value={editForm.dueDate} onChange={(v) => changeEditForm({ ...editForm, dueDate: v })} onInvalidChange={(invalid) => { if (!invalid) setEditErrors((e) => clearErrors(e, "dueDate")); setEditDueInvalid(invalid); }} /></Field>
+            </div>
+            <div className={MODAL_FOOTER}><Button onClick={() => setEditing(null)}>ยกเลิก</Button><Button variant="primary" onClick={saveEdit}>บันทึก</Button></div>
+          </div>
+        ) : null}
       </Modal>
 
       <Modal open={!!recv} title={`รับคืนจาก ${recv?.person ?? ""}${lumpLabel(recv)}`} onClose={() => setRecv(null)}>
