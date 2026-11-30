@@ -37,4 +37,6 @@ export function categoryName(state: Pick<AppState, "settings">, id: string): str
   return allCategories(state).find((c) => c.id === id)?.name ?? id;
 }
 
-export const PAYMENT_METHODS = ["เงินสด", "โอนเงิน", "บัตรเครดิต", "PromptPay", "SPayLater", "อื่น ๆ"];
+export const PAYMENT_METHODS = ["เงินสด", "โอนเงิน", "บัตรเครดิต", "PromptPay", "SPayLater", "อื่น ๆ", "TrueWallet"];
+/** Payment method of transactions logged from LINE. */
+export const LINE_DEFAULT_PAYMENT_METHOD = "TrueWallet";

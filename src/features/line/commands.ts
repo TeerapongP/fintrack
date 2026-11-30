@@ -5,6 +5,7 @@ import { lumpsNamed, nameKey, outstanding, receiveRepayment } from "@/features/f
 import { addReceivableByLine, describeLump, invalidLumpReply, lumpChoices, parseAddReceivable, parseLumpToken, parseRemoveReceivable, removeReceivableByLine } from "@/features/line/receivable-manage";
 import { parseRepaymentTokens, resolveRepaymentMonth, type MonthSpec, type RepaymentIntent } from "@/features/line/receivable-repayment";
 import { findProviderDebts, payInstallmentCodes, payProviderTotal } from "@/features/line/provider-payment";
+import { applyLogTransaction, findLogCategory, parseLogCommand } from "@/features/line/expense-log";
 import type { AppState, Receivable } from "@/features/finance/domain/types";
 
 export type LineCommand =
@@ -14,6 +15,7 @@ export type LineCommand =
   | { kind: "pay_provider_total"; provider: string; amountSatang: Satang; repaymentFallback?: RepaymentIntent }
   | { kind: "add_receivable"; person: string; amountSatang: Satang; lump?: number; forceNew?: true }
   | { kind: "remove_receivable"; person: string; confirmed: boolean; lump?: number; principalSatang?: Satang }
+  | { kind: "log_transaction"; txType: "expense" | "income"; word: string; amountSatang: Satang; note: string; yesterday: boolean; paymentMethod?: string }
   | { kind: "invalid"; reply: string }
   | { kind: "pay_off"; code: string }
   | { kind: "unknown" };
@@ -23,13 +25,15 @@ const CODE = "[A-Za-z]+-[A-Za-z0-9]+";
 const REPAY_VERBS = "(?:จ่ายหนี้|จ่ายคืน|จ่าย|คืนเงิน|คืน|โอนคืน|ใช้คืน)";
 
 const UNKNOWN_HELP =
-  "ไม่เข้าใจคำสั่ง ตัวอย่าง:\nเปา จ่ายหนี้ 150\nรับคืนลูกหนี้: ชื่อ ยอด เดือน เช่น เปา 1000 เดือนก่อน / เปา จ่าย 1000 พ.ย. / เปา 1000 2026-10 / เปา 1000 เดือน 10\nจ่าย PN-001\nจ่าย PN-001 PN-002 PN-003\nจ่าย paynext 4543.62 (จ่ายหลายรายการรวมยอด)\nปิด PN-003\nเพิ่มลูกหนี้: ให้ยืม เปา 500 (หรือ ลูกหนี้ใหม่ เปา 500) ชื่อเดิมที่ยังค้างอยู่จะเพิ่มยอดในก้อนเดิม / ให้ยืม เปา 500 ใหม่ = แยกก้อนใหม่ / ให้ยืม เปา #2 500 = เพิ่มในก้อนที่ 2\nลบลูกหนี้: ลบลูกหนี้ เปา แล้วพิมพ์ ยืนยันลบลูกหนี้ เปา ตามที่บอกถ้ายังค้างอยู่\nคนเดียวมีหลายก้อน (ให้ยืมซ้ำได้): ระบุเลขก้อน เช่น ลบลูกหนี้ เปา #2 แล้วพิมพ์ ยืนยันลบลูกหนี้ เปา #2 <ยอดให้ยืม> ตามที่บอก / เปา #2 จ่ายหนี้ 150";
+  "ไม่เข้าใจคำสั่ง ตัวอย่าง:\nบันทึกรายจ่าย: ใช้ อาหาร 65 / ใช้ กาแฟ 55 ร้านหน้าปากซอย / ใช้ เมื่อวาน น้ำมัน 500 / เซเว่น 109 (พิมพ์หมวดหรือร้านที่รู้จักกับยอดได้เลย)\nบันทึกรายรับ: รายรับ โบนัส 5000\nเปา จ่ายหนี้ 150\nรับคืนลูกหนี้: ชื่อ ยอด เดือน เช่น เปา 1000 เดือนก่อน / เปา จ่าย 1000 พ.ย. / เปา 1000 2026-10 / เปา 1000 เดือน 10\nจ่าย PN-001\nจ่าย PN-001 PN-002 PN-003\nจ่าย paynext 4543.62 (จ่ายหลายรายการรวมยอด)\nปิด PN-003\nเพิ่มลูกหนี้: ให้ยืม เปา 500 (หรือ ลูกหนี้ใหม่ เปา 500) ชื่อเดิมที่ยังค้างอยู่จะเพิ่มยอดในก้อนเดิม / ให้ยืม เปา 500 ใหม่ = แยกก้อนใหม่ / ให้ยืม เปา #2 500 = เพิ่มในก้อนที่ 2\nลบลูกหนี้: ลบลูกหนี้ เปา แล้วพิมพ์ ยืนยันลบลูกหนี้ เปา ตามที่บอกถ้ายังค้างอยู่\nคนเดียวมีหลายก้อน (ให้ยืมซ้ำได้): ระบุเลขก้อน เช่น ลบลูกหนี้ เปา #2 แล้วพิมพ์ ยืนยันลบลูกหนี้ เปา #2 <ยอดให้ยืม> ตามที่บอก / เปา #2 จ่ายหนี้ 150";
 
 export function parseLineMessage(raw: string): LineCommand {
   const text = raw.trim().replace(/\s+/g, " ");
   // Receivable management keywords come first: "ให้ยืม 500" must not fall through to the implicit "<ชื่อ> <ยอด>" repayment.
   const managed = parseRemoveReceivable(text) ?? parseAddReceivable(text);
   if (managed) return managed;
+  const logged = parseLogCommand(text);
+  if (logged) return logged;
   const code = text.match(new RegExp(`^(จ่าย|ปิด)\\s+(${CODE})$`));
   if (code) return { kind: code[1] === "จ่าย" ? "pay_installment" : "pay_off", code: code[2].toUpperCase() };
 
@@ -82,7 +86,7 @@ export interface LineReply {
   createdId?: string;
   /** Every created row id, in creation order. `createdId` is the first one. */
   createdIds?: string[];
-  createdTable?: "debt_payments" | "receivable_repayments";
+  createdTable?: "debt_payments" | "receivable_repayments" | "transactions";
 }
 
 function openReceivablesNamed(state: AppState, person: string) {
@@ -99,6 +103,8 @@ export function applyLineCommand(state: AppState, cmd: LineCommand, now: string)
   switch (cmd.kind) {
     case "invalid":
       return fail(cmd.reply);
+    case "log_transaction":
+      return applyLogTransaction(state, cmd, now);
     case "add_receivable":
       return addReceivableByLine(state, cmd.person, cmd.amountSatang, now, { lump: cmd.lump, forceNew: cmd.forceNew });
     case "remove_receivable":
@@ -146,6 +152,10 @@ export function applyLineCommand(state: AppState, cmd: LineCommand, now: string)
         return repay(chosen.receivable);
       }
       const { open, matches } = openReceivablesNamed(state, cmd.person);
+      // "อาหาร 65" / "เซเว่น 109": a known category word with no open receivable of that name is an expense, not a repayment.
+      if (cmd.implicit && !cmd.month && matches.length === 0 && !cmd.person.includes(" ") && findLogCategory(state, cmd.person, "expense")) {
+        return applyLogTransaction(state, { kind: "log_transaction", txType: "expense", word: cmd.person, amountSatang: cmd.amountSatang, note: "", yesterday: false }, now);
+      }
       if (matches.length === 0) {
         if (cmd.implicit) return fail(UNKNOWN_HELP);
         const list = open.map((r) => `- ${r.person} ค้าง ${formatTHB(outstanding(r, state.receivableRepayments))}`);
