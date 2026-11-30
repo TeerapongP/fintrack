@@ -1,0 +1,189 @@
+"use client";
+
+import { ChevronDown, CircleHelp, CreditCard, Landmark, ShoppingBag, WalletCards, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import { cn } from "@/lib/utils";
+import { formatTHB } from "../domain/money";
+import { summarizeDebt } from "../domain/schedule";
+import type { AppState, Debt } from "../domain/types";
+
+export const UNCATEGORIZED_LABEL = "ยังไม่ระบุหมวดหมู่";
+
+type Accent = "indigo" | "emerald" | "amber" | "rose" | "sky" | "violet" | "teal" | "orange";
+
+/** Full class names so Tailwind can see them. */
+const ACCENT: Record<Accent, { bar: string; tile: string }> = {
+  indigo: { bar: "bg-indigo-500", tile: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400" },
+  emerald: { bar: "bg-emerald-500", tile: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
+  amber: { bar: "bg-amber-500", tile: "bg-amber-500/10 text-amber-600 dark:text-amber-400" },
+  rose: { bar: "bg-rose-500", tile: "bg-rose-500/10 text-rose-600 dark:text-rose-400" },
+  sky: { bar: "bg-sky-500", tile: "bg-sky-500/10 text-sky-600 dark:text-sky-400" },
+  violet: { bar: "bg-violet-500", tile: "bg-violet-500/10 text-violet-600 dark:text-violet-400" },
+  teal: { bar: "bg-teal-500", tile: "bg-teal-500/10 text-teal-600 dark:text-teal-400" },
+  orange: { bar: "bg-orange-500", tile: "bg-orange-500/10 text-orange-600 dark:text-orange-400" },
+};
+const FALLBACK_ACCENTS: Accent[] = ["sky", "violet", "teal", "orange"];
+
+interface Style { accent: Accent; icon: LucideIcon }
+
+function isBlankProvider(provider: string): boolean {
+  const p = provider.trim();
+  return p === "" || /^[-–—]+$/.test(p);
+}
+
+/** Known providers keep a fixed colour; anything else takes a fallback by order. */
+function styleFor(key: string, uncategorized: boolean, fallbackIndex: number): Style {
+  if (uncategorized) return { accent: "amber", icon: CircleHelp };
+  if (key.includes("paynext")) return { accent: "indigo", icon: CreditCard };
+  if (/spaylater|installment|ผ่อน/.test(key)) return { accent: "emerald", icon: WalletCards };
+  if (/central|the\s*1|เดอะวัน/.test(key)) return { accent: "rose", icon: ShoppingBag };
+  return { accent: FALLBACK_ACCENTS[fallbackIndex % FALLBACK_ACCENTS.length], icon: Landmark };
+}
+
+export interface DebtItemRow { debt: Debt; balance: number; remainingInstallments: number }
+export interface DebtGroupRow {
+  key: string;
+  label: string;
+  accent: Accent;
+  icon: LucideIcon;
+  items: DebtItemRow[];
+  balance: number;
+  monthly: number;
+  /** Share of total outstanding debt, 0-100. */
+  share: number;
+}
+export interface DebtOverview { totalBalance: number; totalMonthly: number; activeCount: number; groups: DebtGroupRow[] }
+
+/** Active debts (balance > 0) grouped by provider. Everything is derived from the debts and payments passed in. */
+export function buildDebtOverview(state: Pick<AppState, "debts" | "payments">): DebtOverview {
+  const byKey = new Map<string, { label: string; uncategorized: boolean; items: DebtItemRow[] }>();
+  for (const debt of state.debts) {
+    const s = summarizeDebt(debt, state.payments);
+    if (s.balance <= 0) continue;
+    const uncategorized = isBlankProvider(debt.provider);
+    const key = uncategorized ? "" : debt.provider.trim().toLowerCase();
+    const entry = byKey.get(key) ?? { label: uncategorized ? UNCATEGORIZED_LABEL : debt.provider.trim(), uncategorized, items: [] };
+    entry.items.push({ debt, balance: s.balance, remainingInstallments: s.remainingInstallments });
+    byKey.set(key, entry);
+  }
+  const totals = [...byKey.entries()].map(([key, e]) => ({
+    key, ...e,
+    balance: e.items.reduce((a, i) => a + i.balance, 0),
+    monthly: e.items.reduce((a, i) => a + i.debt.monthlyPaymentSatang, 0),
+  }));
+  totals.sort((x, y) => y.balance - x.balance);
+  const totalBalance = totals.reduce((a, g) => a + g.balance, 0);
+  const totalMonthly = totals.reduce((a, g) => a + g.monthly, 0);
+  let fallbackIndex = 0;
+  const groups: DebtGroupRow[] = totals.map((g) => {
+    const known = styleFor(g.key, g.uncategorized, fallbackIndex);
+    if (!g.uncategorized && !/paynext|spaylater|installment|ผ่อน|central|the\s*1|เดอะวัน/.test(g.key)) fallbackIndex += 1;
+    return {
+      key: g.key || "uncategorized", label: g.label, accent: known.accent, icon: known.icon,
+      items: g.items.sort((a, b) => b.balance - a.balance),
+      balance: g.balance, monthly: g.monthly,
+      share: totalBalance > 0 ? (g.balance / totalBalance) * 100 : 0,
+    };
+  });
+  return { totalBalance, totalMonthly, activeCount: groups.reduce((a, g) => a + g.items.length, 0), groups };
+}
+
+function formatShare(share: number): string {
+  return `${share >= 10 || share === 0 ? Math.round(share) : share.toFixed(1)}%`;
+}
+
+function Metric({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-xs text-muted">{label}</p>
+      <p className="num mt-0.5 truncate text-lg font-semibold tracking-tight">{value}</p>
+      {hint ? <p className="text-[11px] text-muted">{hint}</p> : null}
+    </div>
+  );
+}
+
+export function DebtSummary({ state, monthlyIncome }: { state: Pick<AppState, "debts" | "payments">; monthlyIncome: number }) {
+  const overview = buildDebtOverview(state);
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  if (overview.groups.length === 0) return null;
+
+  const toggle = (key: string) => setOpen((prev) => {
+    const next = new Set(prev);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    return next;
+  });
+  const dti = monthlyIncome > 0 ? (overview.totalMonthly / monthlyIncome) * 100 : null;
+
+  return (
+    <section aria-label="สรุปหนี้ที่เหลือ" className="space-y-3">
+      <div className="min-w-0 rounded-xl border border-border bg-surface p-4 sm:p-5">
+        <p className="text-xs text-muted">หนี้คงเหลือทั้งหมด</p>
+        <p className="num mt-1 text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">{formatTHB(overview.totalBalance)}</p>
+        <div className="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 border-t border-border pt-4 sm:grid-cols-3">
+          <Metric label="ค่างวดรวมต่อเดือน" value={formatTHB(overview.totalMonthly)} />
+          <Metric label="รายการที่ยังผ่อนอยู่" value={`${overview.activeCount} รายการ`} />
+          <Metric
+            label="หนี้ต่อรายได้ (DTI)"
+            value={dti === null ? "-" : `${dti.toFixed(1)}%`}
+            hint={dti === null ? "ยังไม่มีรายได้เดือนนี้" : "ค่างวดรวม ÷ รายได้เดือนนี้"}
+          />
+        </div>
+        <div className="mt-4 flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-surface-2" role="img"
+          aria-label={`สัดส่วนหนี้: ${overview.groups.map((g) => `${g.label} ${formatShare(g.share)}`).join(", ")}`}>
+          {overview.groups.map((g) => (
+            <div key={g.key} className={cn("h-full first:rounded-l-full last:rounded-r-full", ACCENT[g.accent].bar)} style={{ width: `${g.share}%` }} />
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-3 md:grid-cols-2">
+        {overview.groups.map((g) => {
+          const Icon = g.icon;
+          const isOpen = open.has(g.key);
+          const panelId = `debt-group-${g.key.replace(/[^a-z0-9]/gi, "") || "uncategorized"}-${g.items.length}`;
+          return (
+            <div key={g.key} className="min-w-0 rounded-xl border border-border bg-surface">
+              <button type="button" aria-expanded={isOpen} aria-controls={panelId} onClick={() => toggle(g.key)}
+                className="w-full rounded-xl p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                <div className="flex items-start gap-3">
+                  <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", ACCENT[g.accent].tile)}><Icon size={18} aria-hidden /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{g.label}</p>
+                    <p className="text-xs text-muted">{g.items.length} รายการที่ผ่อนอยู่</p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="num font-semibold">{formatTHB(g.balance)}</p>
+                    <p className="num text-xs text-muted">{formatTHB(g.monthly)}/เดือน</p>
+                  </div>
+                  <ChevronDown size={16} aria-hidden className={cn("mt-1 shrink-0 text-muted transition-transform", isOpen && "rotate-180")} />
+                </div>
+                <div className="mt-3 flex items-center gap-2">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
+                    <div className={cn("h-full rounded-full", ACCENT[g.accent].bar)} style={{ width: `${g.share}%` }} />
+                  </div>
+                  <span className="num w-10 shrink-0 text-right text-xs text-muted">{formatShare(g.share)}</span>
+                </div>
+              </button>
+              {isOpen ? (
+                <ul id={panelId} className="divide-y divide-border border-t border-border px-4">
+                  {g.items.map((i) => (
+                    <li key={i.debt.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                      <div className="min-w-0">
+                        <p className="truncate">{i.debt.name}</p>
+                        <p className="text-xs text-muted">{i.debt.code} · เหลือ {i.remainingInstallments} งวด</p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="num font-medium">{formatTHB(i.balance)}</p>
+                        <p className="num text-xs text-muted">{formatTHB(i.debt.monthlyPaymentSatang)}/เดือน</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
