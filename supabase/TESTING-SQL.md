@@ -404,6 +404,15 @@ rollback;   -- run on its own after the error
 Variant: void the repayment first (`update public.receivable_repayments set voided_at = now() where id = '5555...551'`), then
 `principal_satang = 1` succeeds. Raising the principal always succeeds.
 
+## 8A. debts.paid_on_behalf (20261124000900)
+
+```sql
+select column_name, data_type, is_nullable, column_default from information_schema.columns
+where table_schema = 'public' and table_name = 'debts' and column_name = 'paid_on_behalf';   -- boolean, NO, false
+-- re-running the migration is a no-op (add column if not exists). Existing rows read false.
+select count(*) from public.debts where paid_on_behalf is distinct from false;   -- 0 before any user sets the flag
+```
+
 ## 9. Cleanup
 
 **Throwaway project only.** This really deletes (it is not rolled back) the two test users created above, by id, and

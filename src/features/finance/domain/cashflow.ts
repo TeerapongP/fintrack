@@ -73,6 +73,8 @@ export interface MonthSummary {
   overBudgetSatang: Satang;
   /** Scheduled debt cash-out (paid + still due) — comes from Debts, never from transactions. */
   debtBurdenSatang: Satang;
+  /** Part of `debtBurdenSatang` that is the user's own burden (excludes debts paid on behalf of someone else). Used for DTI only. */
+  ownDebtBurdenSatang: Satang;
   /** Debt cash that has actually been paid this month. */
   debtPaidSatang: Satang;
   /** Actual money out = recorded spend + debt actually paid. */
@@ -126,6 +128,7 @@ export function monthSummary(state: AppState, month: MonthKey): MonthSummary {
   const over = sumSatang(budgetLines.map((l) => l.overSatang));
 
   const debtBurden = totalDebtOutflow(state, month);
+  const ownDebtBurden = totalDebtOutflow(state, month, { excludeOnBehalf: true });
   const debtPaid = sumSatang(
     state.payments.filter((p) => !p.voidedAt && p.month === month).map((p) => p.amountSatang),
   );
@@ -145,6 +148,7 @@ export function monthSummary(state: AppState, month: MonthKey): MonthSummary {
     unbudgetedSatang: unbudgeted,
     overBudgetSatang: over,
     debtBurdenSatang: debtBurden,
+    ownDebtBurdenSatang: ownDebtBurden,
     debtPaidSatang: debtPaid,
     actualExpenseSatang: actualSpend + debtPaid,
     projectedExpenseSatang: projectedExpense,
@@ -201,7 +205,7 @@ export function computeKpis(state: AppState, month: MonthKey): Kpis {
     totalDebt: totalDebtBalance(state),
     shortTermDebt: totalDebtBalance(state, { shortTermOnly: true }),
     savingsRatePct: pct(s.availableSatang, s.incomeSatang),
-    dtiPct: pct(s.debtBurdenSatang, s.incomeSatang),
+    dtiPct: pct(s.ownDebtBurdenSatang, s.incomeSatang),
   };
 }
 

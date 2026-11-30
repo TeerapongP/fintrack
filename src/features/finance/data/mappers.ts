@@ -79,6 +79,8 @@ export function rowsToState(rows: Rows): AppState | null {
       aprPercent: r.apr_percent === null ? null : Number(r.apr_percent),
       allowPartial: r.allow_partial,
       shortTerm: r.short_term,
+      // The column may not exist yet (migration 20261124000900 not applied): a missing value means false.
+      paidOnBehalf: r.paid_on_behalf ?? false,
       createdAt: isoInstant(r.created_at),
     })),
     payments: rows.debt_payments.map((r) => ({
@@ -182,6 +184,7 @@ export function stateToRows(state: AppState, userId: string): Rows {
       apr_percent: d.aprPercent,
       allow_partial: d.allowPartial,
       short_term: d.shortTerm,
+      paid_on_behalf: d.paidOnBehalf,
       created_at: d.createdAt,
     })),
     debt_payments: state.payments.map((p) => ({

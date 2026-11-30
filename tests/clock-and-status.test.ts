@@ -11,7 +11,7 @@ const MONTH = "2026-11";
 const debt = (over: Partial<Debt> = {}): Debt => ({
   id: "d1", code: "PN-001", name: "บัตรทดสอบ", provider: "-", group: "other",
   monthlyPaymentSatang: 100_000, remainingInstallments: 3, totalInstallments: 3,
-  firstDueMonth: MONTH, dueDay: 15, aprPercent: null, allowPartial: false, shortTerm: true,
+  firstDueMonth: MONTH, dueDay: 15, aprPercent: null, allowPartial: false, shortTerm: true, paidOnBehalf: false,
   createdAt: "2026-11-01T00:00:00.000Z", ...over,
 });
 

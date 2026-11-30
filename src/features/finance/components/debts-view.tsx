@@ -11,7 +11,7 @@ import { INT4_MAX, MAX_REMAINING_INSTALLMENTS } from "../domain/limits";
 import { bangkokNowISO } from "../domain/bangkok-time";
 import { formatTHB, parseBahtInput, satangToBahtString } from "../domain/money";
 import { activePayments, debtSlots, debtStatus, summarizeDebt, totalDebtBalance, type DebtStatus } from "../domain/schedule";
-import type { Debt, DebtGroup } from "../domain/types";
+import { DEBT_GROUPS, type Debt, type DebtGroup } from "../domain/types";
 import { useStore } from "../store/store";
 import { useFinance } from "./hooks";
 import { DebtSummary } from "./debt-summary";
@@ -25,13 +25,9 @@ const STATUS: Record<DebtStatus, { label: string; tone: "ok" | "warn" | "danger"
   overdue: { label: "ค้างชำระ", tone: "danger" },
   upcoming: { label: "ยังไม่ถึงกำหนด", tone: "muted" },
 };
-const GROUPS: { id: DebtGroup; label: string }[] = [
-  { id: "paynext", label: "PayNext" }, { id: "spaylater", label: "SPayLater" }, { id: "phone", label: "โทรศัพท์" },
-  { id: "headphones", label: "หูฟัง" }, { id: "trip", label: "ค่าไปเที่ยว" }, { id: "other", label: "อื่น ๆ" },
-];
 
 type Action = { kind: "pay" | "payoff" | "undo" | "partial" | "delete" | "history"; debt: Debt } | null;
-interface Draft { id?: string; code: string; name: string; provider: string; group: DebtGroup; monthly: string; remaining: string; total: string; firstDueMonth: string; dueDay: string; apr: string; allowPartial: boolean; shortTerm: boolean }
+interface Draft { id?: string; code: string; name: string; provider: string; group: DebtGroup; monthly: string; remaining: string; total: string; firstDueMonth: string; dueDay: string; apr: string; allowPartial: boolean; shortTerm: boolean; paidOnBehalf: boolean }
 
 const debtSchema = z.object({
   code: z.string().trim().min(1, "ใส่รหัส"), name: z.string().trim().min(1, "ใส่ชื่อรายการ"),
@@ -66,8 +62,8 @@ export function DebtsView() {
 
   function openEdit(d?: Debt) {
     setErrors({});
-    setDraft(d ? { id: d.id, code: d.code, name: d.name, provider: d.provider, group: d.group, monthly: satangToBahtString(d.monthlyPaymentSatang), remaining: String(d.remainingInstallments), total: d.totalInstallments?.toString() ?? "", firstDueMonth: d.firstDueMonth, dueDay: d.dueDay?.toString() ?? "", apr: d.aprPercent?.toString() ?? "", allowPartial: d.allowPartial, shortTerm: d.shortTerm }
-      : { code: "", name: "", provider: "", group: "other", monthly: "", remaining: "1", total: "", firstDueMonth: month, dueDay: "", apr: "", allowPartial: false, shortTerm: true });
+    setDraft(d ? { id: d.id, code: d.code, name: d.name, provider: d.provider, group: d.group, monthly: satangToBahtString(d.monthlyPaymentSatang), remaining: String(d.remainingInstallments), total: d.totalInstallments?.toString() ?? "", firstDueMonth: d.firstDueMonth, dueDay: d.dueDay?.toString() ?? "", apr: d.aprPercent?.toString() ?? "", allowPartial: d.allowPartial, shortTerm: d.shortTerm, paidOnBehalf: d.paidOnBehalf ?? false }
+      : { code: "", name: "", provider: "", group: "other", monthly: "", remaining: "1", total: "", firstDueMonth: month, dueDay: "", apr: "", allowPartial: false, shortTerm: true, paidOnBehalf: false });
   }
   function saveDebt() {
     if (!draft) return;
@@ -83,7 +79,7 @@ export function DebtsView() {
       id: draft.id ?? newId(), code: draft.code.trim().toUpperCase(), name: draft.name.trim(), provider: draft.provider.trim() || "-",
       group: draft.group, monthlyPaymentSatang: parseBahtInput(draft.monthly)!, remainingInstallments: +draft.remaining,
       totalInstallments: draft.total ? +draft.total : null, firstDueMonth: draft.firstDueMonth, dueDay: draft.dueDay ? +draft.dueDay : null,
-      aprPercent: draft.apr ? +draft.apr : null, allowPartial: draft.allowPartial, shortTerm: draft.shortTerm,
+      aprPercent: draft.apr ? +draft.apr : null, allowPartial: draft.allowPartial, shortTerm: draft.shortTerm, paidOnBehalf: draft.paidOnBehalf,
       createdAt: state.debts.find((d) => d.id === draft.id)?.createdAt ?? new Date().toISOString(),
     });
     store.toast("success", draft.id ? "แก้ไขหนี้แล้ว" : "เพิ่มหนี้แล้ว");
@@ -94,7 +90,7 @@ export function DebtsView() {
   const a = action;
   const sum = a ? summarizeDebt(a.debt, state.payments) : null;
   const history = a?.kind === "history" ? state.payments.filter((p) => p.debtId === a.debt.id).sort((x, y) => y.paidAt.localeCompare(x.paidAt)) : [];
-  const groups = GROUPS.filter((g) => state.debts.some((d) => d.group === g.id));
+  const groups = DEBT_GROUPS.filter((g) => state.debts.some((d) => d.group === g.id));
 
   return (
     <div className="space-y-5">
@@ -207,7 +203,7 @@ export function DebtsView() {
           <div className="grid gap-3">
             <div className="grid grid-cols-2 gap-2">
               <Field label="รหัส" error={errors.code}><Input value={draft.code} onChange={(e) => changeDraft({ ...draft, code: e.target.value })} /></Field>
-              <Field label="ประเภท"><Select value={draft.group} onChange={(e) => changeDraft({ ...draft, group: e.target.value as DebtGroup })}>{GROUPS.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}</Select></Field>
+              <Field label="ประเภท"><Select value={draft.group} onChange={(e) => changeDraft({ ...draft, group: e.target.value as DebtGroup })}>{DEBT_GROUPS.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}</Select></Field>
             </div>
             <Field label="ชื่อรายการ" error={errors.name}><Input value={draft.name} onChange={(e) => changeDraft({ ...draft, name: e.target.value })} /></Field>
             <Field label="ผู้ให้บริการ"><Input value={draft.provider} onChange={(e) => changeDraft({ ...draft, provider: e.target.value })} /></Field>
@@ -221,6 +217,7 @@ export function DebtsView() {
             </div>
             <CheckRow checked={draft.allowPartial} onChange={(v) => changeDraft({ ...draft, allowPartial: v })} label="รองรับชำระบางส่วน" />
             <CheckRow checked={draft.shortTerm} onChange={(v) => changeDraft({ ...draft, shortTerm: v })} label="นับเป็นหนี้ระยะสั้น" />
+            <CheckRow checked={draft.paidOnBehalf} onChange={(v) => changeDraft({ ...draft, paidOnBehalf: v })} label="จ่ายแทนคนอื่น (มีคนโอนคืนให้)" />
             <div className={cn(MODAL_FOOTER, "pt-1")}><Button onClick={() => setDraft(null)}>ยกเลิก</Button><Button variant="primary" onClick={saveDebt}>บันทึก</Button></div>
           </div>
         ) : null}

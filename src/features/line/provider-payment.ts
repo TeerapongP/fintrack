@@ -1,6 +1,7 @@
 import { markInstallmentPaid } from "@/features/finance/domain/commands";
 import { formatTHB, sumSatang, type Satang } from "@/features/finance/domain/money";
 import { monthLabel, type MonthKey } from "@/features/finance/domain/dates";
+import { providerOf } from "@/features/finance/domain/debt-provider";
 import { debtBalance, debtSlots } from "@/features/finance/domain/schedule";
 import type { AppState, Debt, DebtPayment } from "@/features/finance/domain/types";
 
@@ -56,10 +57,10 @@ function successReply(after: AppState, items: DueItem[], payments: DebtPayment[]
   return `บันทึกแล้ว: จ่าย ${label} ${items.length} รายการ\n${lines.join("\n")}\nรวม ${formatTHB(total)}\n${label} คงเหลือ ${formatTHB(remaining)}`;
 }
 
-/** Debts whose provider or group equals `provider`, case-insensitively. */
+/** Debts whose provider, group or resolved provider (blank provider: type or code prefix) equals `provider`, case-insensitively. */
 export function findProviderDebts(state: AppState, provider: string): Debt[] {
   const key = provider.toLowerCase();
-  return state.debts.filter((d) => d.provider.toLowerCase() === key || d.group.toLowerCase() === key);
+  return state.debts.filter((d) => d.provider.toLowerCase() === key || d.group.toLowerCase() === key || providerOf(d)?.toLowerCase() === key);
 }
 
 /** Pays several debts of one provider whose due amounts this month add up to exactly `totalSatang`. */
@@ -67,7 +68,7 @@ export function payProviderTotal(state: AppState, provider: string, totalSatang:
   const fail = (reply: string): MultiPaymentResult => ({ ok: false, state, reply });
   const debts = findProviderDebts(state, provider);
   if (debts.length === 0) return fail(`ไม่พบผู้ให้บริการ/กลุ่มหนี้ "${provider}"`);
-  const label = debts[0].provider;
+  const label = providerOf(debts[0]) ?? debts[0].provider;
 
   const items = dueItems(state, debts, month);
   if (items.length === 0) return fail(`${label} ไม่มีงวดที่ค้างชำระในเดือน ${monthLabel(month)}`);

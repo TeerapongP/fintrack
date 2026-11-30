@@ -3,6 +3,12 @@ import type { Satang } from "./money";
 
 export type DebtGroup = "paynext" | "spaylater" | "phone" | "headphones" | "trip" | "other";
 
+/** Debt types in form order, with their display labels. */
+export const DEBT_GROUPS: { id: DebtGroup; label: string }[] = [
+  { id: "paynext", label: "PayNext" }, { id: "spaylater", label: "SPayLater" }, { id: "phone", label: "โทรศัพท์" },
+  { id: "headphones", label: "หูฟัง" }, { id: "trip", label: "ค่าไปเที่ยว" }, { id: "other", label: "อื่น ๆ" },
+];
+
 export interface Debt {
   id: string;
   /** Short code such as PN-001 (used by LINE commands). */
@@ -23,6 +29,8 @@ export interface Debt {
   allowPartial: boolean;
   /** Counted in "short-term debt" (cars / student loans are excluded). */
   shortTerm: boolean;
+  /** The user pays this for someone else who transfers the money back: cash out counts it, the debt burden (DTI) does not. */
+  paidOnBehalf: boolean;
   createdAt: string;
 }
 

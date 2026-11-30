@@ -108,6 +108,8 @@ const debtSchema = z.object({
   aprPercent,
   allowPartial: z.boolean(),
   shortTerm: z.boolean(),
+  // Files and local copies written before this flag existed have no such field: they load as false.
+  paidOnBehalf: z.boolean().default(false),
   createdAt: utcInstant,
 });
 

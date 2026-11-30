@@ -5,6 +5,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { formatTHB } from "../domain/money";
 import { summarizeDebt } from "../domain/schedule";
+import { providerOf } from "../domain/debt-provider";
 import type { AppState, Debt } from "../domain/types";
 
 export const UNCATEGORIZED_LABEL = "ยังไม่ระบุหมวดหมู่";
@@ -29,11 +30,6 @@ const TERMS: { id: "short" | "long"; label: string }[] = [
 const FALLBACK_ACCENTS: Accent[] = ["sky", "violet", "teal", "orange"];
 
 interface Style { accent: Accent; icon: LucideIcon }
-
-function isBlankProvider(provider: string): boolean {
-  const p = provider.trim();
-  return p === "" || /^[-–—]+$/.test(p);
-}
 
 /** Known providers keep a fixed colour; anything else takes a fallback by order. */
 function styleFor(key: string, uncategorized: boolean, fallbackIndex: number): Style {
@@ -62,7 +58,12 @@ export interface DebtOverview {
   totalBalance: number; totalMonthly: number; activeCount: number; groups: DebtGroupRow[];
   /** Outstanding balance and monthly installments per term (long = car, student loan and other non-short-term debts). */
   byTerm: Record<DebtTerm, { balance: number; monthly: number; count: number }>;
+  /** Active debts that are the user's own burden (not paid on behalf of someone else). DTI uses `mine.monthly`. */
+  mine: DebtAggregate;
+  /** Active debts the user pays for someone who transfers the money back. Included in the totals above, not in DTI. */
+  onBehalf: DebtAggregate;
 }
+export interface DebtAggregate { balance: number; monthly: number; count: number }
 
 /** Active debts (balance > 0) grouped by provider. Everything is derived from the debts and payments passed in. */
 export function buildDebtOverview(state: Pick<AppState, "debts" | "payments">): DebtOverview {
@@ -70,10 +71,11 @@ export function buildDebtOverview(state: Pick<AppState, "debts" | "payments">): 
   for (const debt of state.debts) {
     const s = summarizeDebt(debt, state.payments);
     if (s.balance <= 0) continue;
-    const uncategorized = isBlankProvider(debt.provider);
+    const provider = providerOf(debt);
+    const uncategorized = provider === null;
     const term: DebtTerm = debt.shortTerm ? "short" : "long";
-    const key = `${term}:${uncategorized ? "" : debt.provider.trim().toLowerCase()}`;
-    const entry = byKey.get(key) ?? { term, label: uncategorized ? UNCATEGORIZED_LABEL : debt.provider.trim(), uncategorized, items: [] };
+    const key = `${term}:${provider === null ? "" : provider.toLowerCase()}`;
+    const entry = byKey.get(key) ?? { term, label: provider ?? UNCATEGORIZED_LABEL, uncategorized, items: [] };
     entry.items.push({ debt, balance: s.balance, remainingInstallments: s.remainingInstallments });
     byKey.set(key, entry);
   }
@@ -101,7 +103,13 @@ export function buildDebtOverview(state: Pick<AppState, "debts" | "payments">): 
   for (const g of groups) {
     byTerm[g.term].balance += g.balance; byTerm[g.term].monthly += g.monthly; byTerm[g.term].count += g.items.length;
   }
-  return { totalBalance, totalMonthly, activeCount: groups.reduce((a, g) => a + g.items.length, 0), groups, byTerm };
+  const mine: DebtAggregate = { balance: 0, monthly: 0, count: 0 };
+  const onBehalf: DebtAggregate = { balance: 0, monthly: 0, count: 0 };
+  for (const item of groups.flatMap((g) => g.items)) {
+    const bucket = item.debt.paidOnBehalf ? onBehalf : mine;
+    bucket.balance += item.balance; bucket.monthly += item.debt.monthlyPaymentSatang; bucket.count += 1;
+  }
+  return { totalBalance, totalMonthly, activeCount: groups.reduce((a, g) => a + g.items.length, 0), groups, byTerm, mine, onBehalf };
 }
 
 function formatShare(share: number): string {
@@ -128,7 +136,7 @@ export function DebtSummary({ state, monthlyIncome }: { state: Pick<AppState, "d
     if (next.has(key)) next.delete(key); else next.add(key);
     return next;
   });
-  const dti = monthlyIncome > 0 ? (overview.totalMonthly / monthlyIncome) * 100 : null;
+  const dti = monthlyIncome > 0 ? (overview.mine.monthly / monthlyIncome) * 100 : null;
 
   return (
     <section aria-label="สรุปหนี้ที่เหลือ" className="space-y-3">
@@ -141,7 +149,7 @@ export function DebtSummary({ state, monthlyIncome }: { state: Pick<AppState, "d
           <Metric
             label="หนี้ต่อรายได้ (DTI)"
             value={dti === null ? "-" : `${dti.toFixed(1)}%`}
-            hint={dti === null ? "ยังไม่มีรายได้เดือนนี้" : "ค่างวดรวม ÷ รายได้เดือนนี้"}
+            hint={dti === null ? "ยังไม่มีรายได้เดือนนี้" : `ค่างวดรวม ÷ รายได้เดือนนี้${overview.onBehalf.count > 0 ? " (ไม่รวมที่จ่ายแทน)" : ""}`}
           />
         </div>
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -155,6 +163,16 @@ export function DebtSummary({ state, monthlyIncome }: { state: Pick<AppState, "d
             </div>
           ))}
         </div>
+        {overview.onBehalf.count > 0 ? (
+          <div className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
+            <div className="min-w-0">
+              <p className="text-xs text-muted">จ่ายแทนคนอื่น</p>
+              <p className="num text-xs text-muted">{overview.onBehalf.count} รายการ · {formatTHB(overview.onBehalf.monthly)}/เดือน</p>
+              <p className="text-[11px] text-muted">ไม่นับใน DTI</p>
+            </div>
+            <p className="num shrink-0 font-semibold">{formatTHB(overview.onBehalf.balance)}</p>
+          </div>
+        ) : null}
         <div className="mt-4 flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-surface-2" role="img"
           aria-label={`สัดส่วนหนี้: ${overview.groups.map((g) => `${g.label} ${formatShare(g.share)}`).join(", ")}`}>
           {overview.groups.map((g) => (
@@ -199,7 +217,10 @@ export function DebtSummary({ state, monthlyIncome }: { state: Pick<AppState, "d
                   {g.items.map((i) => (
                     <li key={i.debt.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                       <div className="min-w-0">
-                        <p className="truncate">{i.debt.name}</p>
+                        <p className="flex min-w-0 items-center gap-1.5">
+                          <span className="truncate">{i.debt.name}</span>
+                          {i.debt.paidOnBehalf ? <span className="shrink-0 rounded-full bg-surface-2 px-1.5 py-0.5 text-[10px] text-muted">จ่ายแทน</span> : null}
+                        </p>
                         <p className="text-xs text-muted">{i.debt.code} · เหลือ {i.remainingInstallments} งวด</p>
                       </div>
                       <div className="shrink-0 text-right">

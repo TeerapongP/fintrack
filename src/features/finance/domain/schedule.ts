@@ -120,12 +120,14 @@ export function debtPaidInMonth(debt: Debt, payments: DebtPayment[], month: Mont
 export function totalDebtOutflow(
   state: Pick<AppState, "debts" | "payments">,
   month: MonthKey,
-  opts: { group?: DebtGroup } = {},
+  /** `excludeOnBehalf` drops debts the user pays for someone else, leaving only their own burden (used for DTI). */
+  opts: { group?: DebtGroup; excludeOnBehalf?: boolean } = {},
 ): Satang {
   const grouped = paymentsByDebt(state.payments);
   return sumSatang(
     state.debts
       .filter((d) => !opts.group || d.group === opts.group)
+      .filter((d) => !opts.excludeOnBehalf || !d.paidOnBehalf)
       .map((d) => debtOutflow(d, grouped.get(d.id) ?? [], month)),
   );
 }

@@ -21,7 +21,7 @@ function bigState(count: number): AppState {
   const debts: Debt[] = Array.from({ length: count }, (_, i) => ({
     id: uuid(1_000_000 + i), code: `D-${i}`, name: `หนี้ ${i}`, provider: "-", group: "other", monthlyPaymentSatang: 100,
     remainingInstallments: 2, totalInstallments: 2, firstDueMonth: "2026-11", dueDay: null, aprPercent: null,
-    allowPartial: false, shortTerm: true, createdAt: "2026-11-01T00:00:00.000Z",
+    allowPartial: false, shortTerm: true, paidOnBehalf: false, createdAt: "2026-11-01T00:00:00.000Z",
   }));
   return {
     ...base,
@@ -422,7 +422,7 @@ describe("saveState write order around unique keys", () => {
     const base = createEmptyState(NOW);
     const mk = (n: number, code: string): Debt => ({
       id: uuid(100 + n), code, name: code, provider: "-", group: "other", monthlyPaymentSatang: 100, remainingInstallments: 3,
-      totalInstallments: 3, firstDueMonth: "2026-11", dueDay: null, aprPercent: null, allowPartial: false, shortTerm: true,
+      totalInstallments: 3, firstDueMonth: "2026-11", dueDay: null, aprPercent: null, allowPartial: false, shortTerm: true, paidOnBehalf: false,
       createdAt: "2026-11-01T00:00:00.000Z",
     });
     return { ...base, debts: [mk(1, "A"), mk(2, "B"), mk(3, "C")] };
@@ -708,7 +708,7 @@ describe("saveState with trigger errors, duplicate ids and orphaned children", (
 describe("rename cycles and temporary debt codes", () => {
   const debtOf = (n: number, code: string): Debt => ({
     id: uuid(100 + n), code, name: code, provider: "-", group: "other", monthlyPaymentSatang: 100, remainingInstallments: 3,
-    totalInstallments: 3, firstDueMonth: "2026-11", dueDay: null, aprPercent: null, allowPartial: false, shortTerm: true,
+    totalInstallments: 3, firstDueMonth: "2026-11", dueDay: null, aprPercent: null, allowPartial: false, shortTerm: true, paidOnBehalf: false,
     createdAt: `2026-11-01T00:00:${String(n % 60).padStart(2, "0")}.000Z`,
   });
   const stateOf = (debts: Debt[]): AppState => ({ ...createEmptyState(NOW), debts });

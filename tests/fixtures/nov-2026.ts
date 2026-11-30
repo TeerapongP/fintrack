@@ -53,6 +53,7 @@ export function createNov2026State(now: Date = new Date()): AppState {
     aprPercent: null, // unknown: the user sets it
     allowPartial: s.allowPartial ?? false,
     shortTerm: true,
+    paidOnBehalf: false,
     createdAt,
   }));
 

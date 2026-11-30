@@ -56,6 +56,8 @@ type DebtRow = {
   apr_percent: number | string | null;
   allow_partial: boolean;
   short_term: boolean;
+  /** Optional so rows read before migration 20261124000900 still type-check; the mapper treats a missing value as false. */
+  paid_on_behalf?: boolean;
   created_at: string;
 };
 

@@ -19,7 +19,7 @@ function largeState(count: number): AppState {
   const debts: Debt[] = Array.from({ length: count }, (_, i) => ({
     id: uuid(1_000_000 + i), code: `D-${i}`, name: `หนี้ ${i}`, provider: "-", group: i % 2 === 0 ? "paynext" : "other",
     monthlyPaymentSatang: 100 + i, remainingInstallments: 2 + (i % 20), totalInstallments: 30, firstDueMonth: MONTH, dueDay: (i % 31) + 1,
-    aprPercent: null, allowPartial: i % 2 === 0, shortTerm: true, createdAt: "2026-11-01T00:00:00.000Z",
+    aprPercent: null, allowPartial: i % 2 === 0, shortTerm: true, paidOnBehalf: false, createdAt: "2026-11-01T00:00:00.000Z",
   }));
   const payments: DebtPayment[] = debts.map((d, i) => ({
     id: uuid(3_000_000 + i), debtId: d.id, month: MONTH, kind: "installment", amountSatang: d.monthlyPaymentSatang,

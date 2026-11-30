@@ -133,3 +133,36 @@ describe("line provider payment", () => {
     expect(r.reply).toContain("ไม่พบผู้ให้บริการ");
   });
 });
+
+describe("line provider payment with blank-provider debts", () => {
+  const withBlank = () => {
+    const state = seed();
+    const base = state.debts.find((d) => d.code === "PN-001")!;
+    const mk = (n: number, code: string, provider: string, group: typeof base.group): (typeof base) => ({
+      ...base, id: `00000000-0000-4000-8000-0000000009${n}0`, code, name: code, provider, group, monthlyPaymentSatang: 12345 * n,
+    });
+    const hidden = [mk(1, "PN-901", "-", "other"), mk(2, "PN-902", "", "other")];
+    const other = mk(3, "XYZ-1", "-", "other");
+    return { state: { ...state, debts: [...state.debts.filter((d) => d.group !== "paynext"), ...hidden, other] }, hidden, other };
+  };
+
+  it("should pay blank-provider PN- debts together with explicit PayNext ones when the total matches", () => {
+    const { state, hidden } = withBlank();
+    const explicit = { ...hidden[0], id: "00000000-0000-4000-8000-000000000990", code: "PN-903", provider: "PayNext", group: "paynext" as const, monthlyPaymentSatang: 777700 };
+    const s = { ...state, debts: [...state.debts, explicit] };
+    const total = hidden.reduce((a, d) => a + d.monthlyPaymentSatang, 0) + explicit.monthlyPaymentSatang;
+    const r = run(s, `จ่าย PayNext ${(total / 100).toFixed(2)}`);
+    expect(r.ok).toBe(true);
+    expect(paidCodes(r.state)).toEqual(["PN-901", "PN-902", "PN-903"]);
+    expect(r.reply).toContain("จ่าย PayNext 3 รายการ");
+    expect(r.reply).not.toContain("จ่าย - ");
+  });
+
+  it("should leave an unrelated blank-provider debt untouched when paying PayNext", () => {
+    const { state, hidden } = withBlank();
+    const r = run(state, `จ่าย PayNext ${(hidden[0].monthlyPaymentSatang / 100).toFixed(2)}`);
+    expect(r.ok).toBe(true);
+    expect(paidCodes(r.state)).toEqual(["PN-901"]);
+    expect(activePayments(r.state.payments).some((p) => p.debtId === state.debts.find((d) => d.code === "XYZ-1")!.id)).toBe(false);
+  });
+});
