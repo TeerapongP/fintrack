@@ -22,6 +22,10 @@ const ACCENT: Record<Accent, { bar: string; tile: string }> = {
   teal: { bar: "bg-teal-500", tile: "bg-teal-500/10 text-teal-600 dark:text-teal-400" },
   orange: { bar: "bg-orange-500", tile: "bg-orange-500/10 text-orange-600 dark:text-orange-400" },
 };
+const TERMS: { id: "short" | "long"; label: string }[] = [
+  { id: "short", label: "หนี้ระยะสั้น" },
+  { id: "long", label: "หนี้ระยะยาว (รถ, กยศ. ฯลฯ)" },
+];
 const FALLBACK_ACCENTS: Accent[] = ["sky", "violet", "teal", "orange"];
 
 interface Style { accent: Accent; icon: LucideIcon }
@@ -41,8 +45,10 @@ function styleFor(key: string, uncategorized: boolean, fallbackIndex: number): S
 }
 
 export interface DebtItemRow { debt: Debt; balance: number; remainingInstallments: number }
+export type DebtTerm = "short" | "long";
 export interface DebtGroupRow {
   key: string;
+  term: DebtTerm;
   label: string;
   accent: Accent;
   icon: LucideIcon;
@@ -52,17 +58,22 @@ export interface DebtGroupRow {
   /** Share of total outstanding debt, 0-100. */
   share: number;
 }
-export interface DebtOverview { totalBalance: number; totalMonthly: number; activeCount: number; groups: DebtGroupRow[] }
+export interface DebtOverview {
+  totalBalance: number; totalMonthly: number; activeCount: number; groups: DebtGroupRow[];
+  /** Outstanding balance and monthly installments per term (long = car, student loan and other non-short-term debts). */
+  byTerm: Record<DebtTerm, { balance: number; monthly: number; count: number }>;
+}
 
 /** Active debts (balance > 0) grouped by provider. Everything is derived from the debts and payments passed in. */
 export function buildDebtOverview(state: Pick<AppState, "debts" | "payments">): DebtOverview {
-  const byKey = new Map<string, { label: string; uncategorized: boolean; items: DebtItemRow[] }>();
+  const byKey = new Map<string, { term: DebtTerm; label: string; uncategorized: boolean; items: DebtItemRow[] }>();
   for (const debt of state.debts) {
     const s = summarizeDebt(debt, state.payments);
     if (s.balance <= 0) continue;
     const uncategorized = isBlankProvider(debt.provider);
-    const key = uncategorized ? "" : debt.provider.trim().toLowerCase();
-    const entry = byKey.get(key) ?? { label: uncategorized ? UNCATEGORIZED_LABEL : debt.provider.trim(), uncategorized, items: [] };
+    const term: DebtTerm = debt.shortTerm ? "short" : "long";
+    const key = `${term}:${uncategorized ? "" : debt.provider.trim().toLowerCase()}`;
+    const entry = byKey.get(key) ?? { term, label: uncategorized ? UNCATEGORIZED_LABEL : debt.provider.trim(), uncategorized, items: [] };
     entry.items.push({ debt, balance: s.balance, remainingInstallments: s.remainingInstallments });
     byKey.set(key, entry);
   }
@@ -74,18 +85,23 @@ export function buildDebtOverview(state: Pick<AppState, "debts" | "payments">): 
   totals.sort((x, y) => y.balance - x.balance);
   const totalBalance = totals.reduce((a, g) => a + g.balance, 0);
   const totalMonthly = totals.reduce((a, g) => a + g.monthly, 0);
-  let fallbackIndex = 0;
+  const fallbackByProvider = new Map<string, number>();
   const groups: DebtGroupRow[] = totals.map((g) => {
-    const known = styleFor(g.key, g.uncategorized, fallbackIndex);
-    if (!g.uncategorized && !/paynext|spaylater|installment|ผ่อน|central|the\s*1|เดอะวัน/.test(g.key)) fallbackIndex += 1;
+    const provider = g.key.slice(g.key.indexOf(":") + 1);
+    if (!fallbackByProvider.has(provider)) fallbackByProvider.set(provider, fallbackByProvider.size);
+    const known = styleFor(provider, g.uncategorized, fallbackByProvider.get(provider) ?? 0);
     return {
-      key: g.key || "uncategorized", label: g.label, accent: known.accent, icon: known.icon,
+      key: g.key, term: g.term, label: g.label, accent: known.accent, icon: known.icon,
       items: g.items.sort((a, b) => b.balance - a.balance),
       balance: g.balance, monthly: g.monthly,
       share: totalBalance > 0 ? (g.balance / totalBalance) * 100 : 0,
     };
   });
-  return { totalBalance, totalMonthly, activeCount: groups.reduce((a, g) => a + g.items.length, 0), groups };
+  const byTerm: DebtOverview["byTerm"] = { short: { balance: 0, monthly: 0, count: 0 }, long: { balance: 0, monthly: 0, count: 0 } };
+  for (const g of groups) {
+    byTerm[g.term].balance += g.balance; byTerm[g.term].monthly += g.monthly; byTerm[g.term].count += g.items.length;
+  }
+  return { totalBalance, totalMonthly, activeCount: groups.reduce((a, g) => a + g.items.length, 0), groups, byTerm };
 }
 
 function formatShare(share: number): string {
@@ -128,6 +144,17 @@ export function DebtSummary({ state, monthlyIncome }: { state: Pick<AppState, "d
             hint={dti === null ? "ยังไม่มีรายได้เดือนนี้" : "ค่างวดรวม ÷ รายได้เดือนนี้"}
           />
         </div>
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {TERMS.map((t) => (
+            <div key={t.id} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
+              <div className="min-w-0">
+                <p className="text-xs text-muted">{t.label}</p>
+                <p className="num text-xs text-muted">{overview.byTerm[t.id].count} รายการ · {formatTHB(overview.byTerm[t.id].monthly)}/เดือน</p>
+              </div>
+              <p className="num shrink-0 font-semibold">{formatTHB(overview.byTerm[t.id].balance)}</p>
+            </div>
+          ))}
+        </div>
         <div className="mt-4 flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-surface-2" role="img"
           aria-label={`สัดส่วนหนี้: ${overview.groups.map((g) => `${g.label} ${formatShare(g.share)}`).join(", ")}`}>
           {overview.groups.map((g) => (
@@ -136,11 +163,14 @@ export function DebtSummary({ state, monthlyIncome }: { state: Pick<AppState, "d
         </div>
       </div>
 
+      {TERMS.filter((t) => overview.byTerm[t.id].count > 0).map((t) => (
+      <div key={t.id} className="space-y-2">
+      <h2 className="text-sm font-semibold text-muted">{t.label}</h2>
       <div className="grid gap-3 md:grid-cols-2">
-        {overview.groups.map((g) => {
+        {overview.groups.filter((g) => g.term === t.id).map((g) => {
           const Icon = g.icon;
           const isOpen = open.has(g.key);
-          const panelId = `debt-group-${g.key.replace(/[^a-z0-9]/gi, "") || "uncategorized"}-${g.items.length}`;
+          const panelId = `debt-group-${g.term}-${g.items.map((i) => i.debt.id).join("-")}`;
           return (
             <div key={g.key} className="min-w-0 rounded-xl border border-border bg-surface">
               <button type="button" aria-expanded={isOpen} aria-controls={panelId} onClick={() => toggle(g.key)}
@@ -184,6 +214,8 @@ export function DebtSummary({ state, monthlyIncome }: { state: Pick<AppState, "d
           );
         })}
       </div>
+      </div>
+      ))}
     </section>
   );
 }

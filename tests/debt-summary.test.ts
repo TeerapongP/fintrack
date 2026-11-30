@@ -9,6 +9,16 @@ const debt = (id: string, provider: string, monthlyBaht: number, remaining: numb
 });
 
 describe("buildDebtOverview", () => {
+  it("should separate long-term from short-term debts, even for the same provider", () => {
+    const car = { ...debt("car", "ไฟแนนซ์", 5908, 43), shortTerm: false };
+    const dadCar = { ...debt("dad", "ไฟแนนซ์", 5908, 43), shortTerm: false };
+    const o = buildDebtOverview({ debts: [car, dadCar, debt("pn", "PayNext", 1000, 6), debt("fin", "ไฟแนนซ์", 100, 2)], payments: [] });
+    expect(o.byTerm.long).toEqual({ balance: 2 * 5908 * 43 * 100, monthly: 2 * 590800, count: 2 });
+    expect(o.byTerm.short).toEqual({ balance: 600000 + 20000, monthly: 110000, count: 2 });
+    expect(o.groups.filter((g) => g.label === "ไฟแนนซ์").map((g) => g.term).sort()).toEqual(["long", "short"]);
+    expect(o.totalBalance).toBe(o.byTerm.long.balance + o.byTerm.short.balance);
+  });
+
   it("should merge providers case-insensitively and compute totals from the debts", () => {
     const o = buildDebtOverview({ debts: [debt("a", "PayNext", 1000, 6), debt("b", " paynext ", 500, 2), debt("c", "SPayLater", 500, 4)], payments: [] });
     expect(o.groups.map((g) => [g.label, g.items.length, g.balance])).toEqual([["PayNext", 2, 700000], ["SPayLater", 1, 200000]]);
