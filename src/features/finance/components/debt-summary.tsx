@@ -184,7 +184,7 @@ export function DebtSummary({ state, monthlyIncome }: { state: Pick<AppState, "d
       {TERMS.filter((t) => overview.byTerm[t.id].count > 0).map((t) => (
       <div key={t.id} className="space-y-2">
       <h2 className="text-sm font-semibold text-muted">{t.label}</h2>
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid items-start gap-3 md:grid-cols-2">
         {overview.groups.filter((g) => g.term === t.id).map((g) => {
           const Icon = g.icon;
           const isOpen = open.has(g.key);
