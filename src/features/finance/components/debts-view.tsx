@@ -94,6 +94,17 @@ export function DebtsView() {
   const sum = a ? summarizeDebt(a.debt, state.payments) : null;
   const history = a?.kind === "history" ? state.payments.filter((p) => p.debtId === a.debt.id).sort((x, y) => y.paidAt.localeCompare(x.paidAt)) : [];
   const groups = GROUPS.filter((g) => state.debts.some((d) => d.group === g.id));
+  const owedByProvider = new Map<string, { label: string; items: number; balance: number; monthly: number }>();
+  for (const d of state.debts) {
+    const balance = summarizeDebt(d, state.payments).balance;
+    if (balance <= 0) continue;
+    const label = d.provider.trim() || "ไม่ระบุผู้ให้บริการ";
+    const key = label.toLowerCase();
+    const row = owedByProvider.get(key) ?? { label, items: 0, balance: 0, monthly: 0 };
+    row.items += 1; row.balance += balance; row.monthly += d.monthlyPaymentSatang;
+    owedByProvider.set(key, row);
+  }
+  const owedRows = [...owedByProvider.values()].sort((x, y) => y.balance - x.balance);
 
   return (
     <div className="space-y-5">
@@ -104,6 +115,26 @@ export function DebtsView() {
         </div>
         <Button variant="primary" onClick={() => openEdit()}><Plus size={16} />เพิ่มหนี้</Button>
       </div>
+
+      {owedRows.length > 0 ? (
+        <Card>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-sm font-semibold">สรุปหนี้ที่เหลือ</h2>
+            <p className="num text-lg font-semibold">{formatTHB(totalDebtBalance(state))}</p>
+          </div>
+          <ul className="mt-2 divide-y divide-border">
+            {owedRows.map((r) => (
+              <li key={r.label} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{r.label}</p>
+                  <p className="text-xs text-muted">{r.items} รายการ · ผ่อนรวม {formatTHB(r.monthly)}/เดือน</p>
+                </div>
+                <p className="num shrink-0 font-semibold">{formatTHB(r.balance)}</p>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
 
       {state.debts.length === 0 ? <Empty title="ยังไม่มีรายการหนี้" hint="เพิ่มหนี้ผ่อนชำระของคุณเพื่อติดตามยอดคงเหลือและกำหนดชำระ" action={<Button variant="primary" onClick={() => openEdit()}><Plus size={16} />เพิ่มหนี้รายการแรก</Button>} /> : groups.map((g) => (
         <section key={g.id} className="space-y-2">
