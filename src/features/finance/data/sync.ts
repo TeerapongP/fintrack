@@ -39,5 +39,5 @@ export function syncErrorText(message: string | null, backend: SyncBackend = "cl
  * The persister may append another sentence (the unfinished-import warning), so the message only has to start with it.
  */
 export function isSessionExpiredMessage(message: string | null): boolean {
-  return message !== null && message.startsWith(SESSION_EXPIRED_MESSAGE);
+  return message?.startsWith(SESSION_EXPIRED_MESSAGE) === true;
 }

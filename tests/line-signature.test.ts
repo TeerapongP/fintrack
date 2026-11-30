@@ -11,7 +11,7 @@ describe("verifyLineSignature", () => {
     expect(verifyLineSignature(body, sign(body), secret)).toBe(true);
   });
   it("should reject a tampered body", () => {
-    expect(verifyLineSignature(body + " ", sign(body), secret)).toBe(false);
+    expect(verifyLineSignature(`${body} `, sign(body), secret)).toBe(false);
   });
   it("should reject a wrong secret, missing or malformed signature", () => {
     expect(verifyLineSignature(body, sign(body, "other"), secret)).toBe(false);

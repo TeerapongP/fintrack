@@ -134,7 +134,7 @@ export function ReceivablesView() {
                     {reps.map((p) => (
                       <li key={p.id} className="flex items-center justify-between py-1.5">
                         <span className={p.voidedAt ? "line-through opacity-60" : ""}>{formatDate(p.receivedOn)} · {formatTHB(p.amountSatang)}{p.source === "line" ? " · LINE" : ""}</span>
-                        {!p.voidedAt ? <button className="text-danger-text" onClick={() => store.voidRepayment(p.id)}>ยกเลิก</button> : <span className="text-muted">ยกเลิกแล้ว</span>}
+                        {!p.voidedAt ? <button type="button" className="text-danger-text" onClick={() => store.voidRepayment(p.id)}>ยกเลิก</button> : <span className="text-muted">ยกเลิกแล้ว</span>}
                       </li>
                     ))}
                   </ul>

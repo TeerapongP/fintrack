@@ -53,7 +53,9 @@ describe("import enforces the repayment cap the database trigger enforces", () =
   const importRepayments = (amounts: { amountSatang: number; voidedAt?: string | null }[]) =>
     importWith((s) => {
       s.receivables.push(receivable({ person: "สมชาย" }) as AppState["receivables"][number]);
-      amounts.forEach((over, i) => s.receivableRepayments.push(repayment({ id: ID(950 + i), ...over }) as AppState["receivableRepayments"][number]));
+      amounts.forEach((over, i) => {
+        s.receivableRepayments.push(repayment({ id: ID(950 + i), ...over }) as AppState["receivableRepayments"][number]);
+      });
     });
 
   it("should name the person when active repayments add up to more than the amount lent", () => {

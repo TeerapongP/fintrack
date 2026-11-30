@@ -142,7 +142,7 @@ export function applyLineCommand(state: AppState, cmd: LineCommand, now: string)
         if (named.length === 0) {
           const open = state.receivables.filter((r) => outstanding(r, state.receivableRepayments) > 0);
           const list = open.map((r) => `- ${r.person} ค้าง ${formatTHB(outstanding(r, state.receivableRepayments))}`);
-          return fail(`ไม่พบลูกหนี้ชื่อ "${cmd.person}"\n` + (list.length ? `ลูกหนี้ที่ค้างอยู่:\n${list.join("\n")}\nพิมพ์ชื่อให้ตรงอีกครั้ง` : "ตอนนี้ไม่มีลูกหนี้ค้างอยู่"));
+          return fail(`ไม่พบลูกหนี้ชื่อ "${cmd.person}"\n${list.length ? `ลูกหนี้ที่ค้างอยู่:\n${list.join("\n")}\nพิมพ์ชื่อให้ตรงอีกครั้ง` : "ตอนนี้ไม่มีลูกหนี้ค้างอยู่"}`);
         }
         const chosen = named.find((l) => l.n === cmd.lump);
         if (!chosen) return fail(`"${named[0].receivable.person}" มี ${named.length} ก้อน ไม่มีก้อนที่ ${cmd.lump}\n${lumpChoices(state, named)}`);
@@ -160,7 +160,7 @@ export function applyLineCommand(state: AppState, cmd: LineCommand, now: string)
         if (cmd.implicit) return fail(UNKNOWN_HELP);
         const list = open.map((r) => `- ${r.person} ค้าง ${formatTHB(outstanding(r, state.receivableRepayments))}`);
         return fail(
-          `ไม่พบลูกหนี้ชื่อ "${cmd.person}"\n` + (list.length ? `ลูกหนี้ที่ค้างอยู่:\n${list.join("\n")}\nพิมพ์ชื่อใหม่อีกครั้ง` : "ตอนนี้ไม่มีลูกหนี้ค้างอยู่"),
+          `ไม่พบลูกหนี้ชื่อ "${cmd.person}"\n${list.length ? `ลูกหนี้ที่ค้างอยู่:\n${list.join("\n")}\nพิมพ์ชื่อใหม่อีกครั้ง` : "ตอนนี้ไม่มีลูกหนี้ค้างอยู่"}`,
         );
       }
       if (new Set(matches.map((m) => nameKey(m.person))).size > 1) {

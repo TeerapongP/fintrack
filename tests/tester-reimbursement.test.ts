@@ -553,7 +553,9 @@ describe("tester: simulator with flagged debts", () => {
     const f = flagged();
     const o = own("O", toSatang("300"));
     const r = runSimulation(stateOf([f, o]), input({ strategy: "custom", extraMonthlySatang: toSatang("500"), candidateIds: [], horizonMonths: 6 }));
-    r.rows.forEach((row, i) => expect(row.reimbursement, `reimb ${i}`).toBe(r.baselineRows[i].reimbursement));
+    r.rows.forEach((row, i) => {
+      expect(row.reimbursement, `reimb ${i}`).toBe(r.baselineRows[i].reimbursement);
+    });
     // The flagged debt keeps its own schedule: the gap to an own-only run is exactly the flagged balance.
     const ownOnly = runSimulation(stateOf([o]), input({ strategy: "custom", extraMonthlySatang: toSatang("500"), candidateIds: [], horizonMonths: 6 }));
     r.rows.forEach((row, i) => {

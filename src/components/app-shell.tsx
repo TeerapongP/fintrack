@@ -34,7 +34,7 @@ const subscribeNever = () => () => {};
 
 function ThemeToggle() {
   return (
-    <button
+    <button type="button"
       aria-label="สลับธีม"
       className="rounded-lg p-2 hover:bg-surface-2"
       onClick={() => {
@@ -54,9 +54,9 @@ function MonthSelector() {
   const setMonth = useStore((s) => s.setMonth);
   return (
     <div className="flex min-w-0 items-center gap-0.5">
-      <button aria-label="เดือนก่อนหน้า" className="shrink-0 rounded-lg p-2 hover:bg-surface-2" onClick={() => setMonth(addMonths(month, -1))}><ChevronLeft size={18} /></button>
+      <button type="button" aria-label="เดือนก่อนหน้า" className="shrink-0 rounded-lg p-2 hover:bg-surface-2" onClick={() => setMonth(addMonths(month, -1))}><ChevronLeft size={18} /></button>
       <span className="min-w-24 whitespace-nowrap text-center text-sm font-medium" data-testid="month-label">{monthLabel(month)}</span>
-      <button aria-label="เดือนถัดไป" className="shrink-0 rounded-lg p-2 hover:bg-surface-2" onClick={() => setMonth(addMonths(month, 1))}><ChevronRight size={18} /></button>
+      <button type="button" aria-label="เดือนถัดไป" className="shrink-0 rounded-lg p-2 hover:bg-surface-2" onClick={() => setMonth(addMonths(month, 1))}><ChevronRight size={18} /></button>
     </div>
   );
 }
@@ -205,7 +205,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <MonthSelector />
             <ThemeToggle />
             {isSupabaseConfigured() ? (
-              <form action="/auth/signout" method="post"><button className="rounded-lg px-2 py-1.5 text-xs text-muted hover:bg-surface-2">ออกจากระบบ</button></form>
+              <form action="/auth/signout" method="post"><button type="submit" className="rounded-lg px-2 py-1.5 text-xs text-muted hover:bg-surface-2">ออกจากระบบ</button></form>
             ) : null}
           </div>
         </header>

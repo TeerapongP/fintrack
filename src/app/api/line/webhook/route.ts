@@ -75,7 +75,7 @@ async function handleLink(admin: Admin, lineUserId: string, code: string): Promi
     .gte("line_link_expires_at", new Date().toISOString())
     .select("user_id");
   if (error) return "เชื่อมบัญชีไม่สำเร็จ (LINE นี้อาจผูกกับบัญชีอื่นอยู่แล้ว)";
-  if (!updated || updated.length !== 1) {
+  if (updated?.length !== 1) {
     // Two simultaneous attempts: the loser matches no row although the winner just linked this very LINE user.
     const { data: linked } = await admin.from("user_settings").select("user_id").eq("line_user_id", lineUserId).maybeSingle();
     if (linked) {

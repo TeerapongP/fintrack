@@ -106,7 +106,9 @@ export function fakeSupabase(options: Options = {}) {
   };
   const keyOf = (name: string, row: Row) => String(name === "user_settings" ? row.user_id : row.id);
   const conflictColumn = (name: string) => (name === "user_settings" ? "user_id" : "id");
-  const seed = (name: string, rows: Row[]) => rows.forEach((row) => table(name).set(keyOf(name, row), row));
+  const seed = (name: string, rows: Row[]) => rows.forEach((row) => {
+    table(name).set(keyOf(name, row), row);
+  });
 
   /** What the database checks for one row of a write, against `draft` (the table as this statement leaves it). */
   const checkRow = (name: string, row: Row, draft: Map<string, Row>): DbError | null => {

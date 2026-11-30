@@ -54,7 +54,7 @@ export function GoalsView() {
               <Card key={g.id}>
                 <div className="flex items-start justify-between gap-2">
                   <p className="min-w-0 font-medium [overflow-wrap:anywhere]">{g.name}</p>
-                  <div className="flex items-center gap-1">{done ? <Badge tone="ok">สำเร็จ</Badge> : debtFree?.status === "empty" ? <Badge tone="muted">ยังไม่เริ่ม</Badge> : null}{g.kind === "custom" ? <button aria-label="ลบเป้าหมาย" onClick={() => setDel(g)} className="rounded p-1 text-danger-text hover:bg-surface-2"><Trash2 size={14} /></button> : null}</div>
+                  <div className="flex items-center gap-1">{done ? <Badge tone="ok">สำเร็จ</Badge> : debtFree?.status === "empty" ? <Badge tone="muted">ยังไม่เริ่ม</Badge> : null}{g.kind === "custom" ? <button type="button" aria-label="ลบเป้าหมาย" onClick={() => setDel(g)} className="rounded p-1 text-danger-text hover:bg-surface-2"><Trash2 size={14} /></button> : null}</div>
                 </div>
                 <dl className="mt-2 grid grid-cols-2 gap-y-1 text-xs text-muted">
                   <dt>{isDebt ? "ปลดหนี้แล้ว" : "ปัจจุบัน"}</dt><dd className="num text-right text-foreground">{formatTHB(current)}</dd>

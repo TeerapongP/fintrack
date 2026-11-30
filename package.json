@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:clock": "FAKE_NOW=${FAKE_NOW:-2027-01-15T10:00:00+07:00} vitest run --config vitest.clock.config.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "lint:biome": "biome lint",
+    "format:check": "biome format"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.8",
@@ -32,6 +34,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",

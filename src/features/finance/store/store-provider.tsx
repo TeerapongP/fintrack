@@ -20,7 +20,7 @@ function CloudLoadError({ message }: { message: string }) {
         <p className="font-medium text-danger-text">ซิงก์ข้อมูลไม่สำเร็จ โหลดข้อมูลจากบัญชีไม่ได้</p>
         <p className="text-muted">{message}</p>
         <p className="text-muted">ระบบยังไม่แตะข้อมูลในบัญชีของคุณ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่</p>
-        <button className="rounded-lg border border-border px-4 py-2 hover:bg-surface-2" onClick={() => router.refresh()}>
+        <button type="button" className="rounded-lg border border-border px-4 py-2 hover:bg-surface-2" onClick={() => router.refresh()}>
           ลองใหม่
         </button>
       </div>

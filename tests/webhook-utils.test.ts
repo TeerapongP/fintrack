@@ -98,7 +98,9 @@ describe("runBudgeted", () => {
       void run.then(() => { settled = true; });
       await vi.advanceTimersByTimeAsync(1000);
       expect(settled).toBe(false);
-      release.forEach((resolve) => resolve());
+      release.forEach((resolve) => {
+        resolve();
+      });
       expect(await run).toEqual({ timedOut: true, unstarted: 2, unfinished: false });
       expect(started.sort()).toEqual(["a1", "b1"]);
     } finally {

@@ -75,7 +75,7 @@ export function parseAddReceivable(text: string): ReceivableManageIntent | null 
   // "#n" right before the amount selects a lump to add to; any other word starting with "#" is not allowed in a name.
   let lump: number | undefined;
   const selector = nameTokens[nameTokens.length - 1];
-  if (selector !== undefined && selector.startsWith("#")) {
+  if (selector?.startsWith("#")) {
     const parsed = parseLumpToken(selector);
     if (parsed === "invalid") return { kind: "invalid", reply: invalidLumpReply(selector) };
     if (forceNew) return { kind: "invalid", reply: `ใช้ #${parsed} ร่วมกับ "ใหม่" ไม่ได้ เลือกอย่างใดอย่างหนึ่ง ${ADD_USAGE}` };
@@ -104,14 +104,14 @@ export function parseRemoveReceivable(text: string): ReceivableManageIntent | nu
   // "ยืนยันลบลูกหนี้ เปา #2 6500": the principal binds the confirmation to that lump.
   const beforeLast = tokens[tokens.length - 2];
   const lastToken = tokens[tokens.length - 1];
-  if (beforeLast !== undefined && beforeLast.startsWith("#") && lastToken !== undefined && AMOUNT_TOKEN.test(lastToken)) {
+  if (beforeLast?.startsWith("#") && lastToken !== undefined && AMOUNT_TOKEN.test(lastToken)) {
     const parsedPrincipal = parseBahtInput(lastToken.match(AMOUNT_TOKEN)![1]);
     if (parsedPrincipal === null || parsedPrincipal <= 0) return { kind: "invalid", reply: `ยอดเงินไม่ถูกต้อง ${REMOVE_USAGE}` };
     principalSatang = parsedPrincipal;
     tokens.pop();
   }
   const last = tokens[tokens.length - 1];
-  if (last !== undefined && last.startsWith("#")) {
+  if (last?.startsWith("#")) {
     const parsed = parseLumpToken(last);
     if (parsed === "invalid") return { kind: "invalid", reply: invalidLumpReply(last) };
     lump = parsed;
@@ -214,7 +214,7 @@ export function removeReceivableByLine(
   if (lumps.length === 0) {
     const rows = state.receivables.map((r) => `- ${r.person} ค้าง ${formatTHB(outstanding(r, state.receivableRepayments))}`);
     const list = rows.length > LIST_LIMIT ? [...rows.slice(0, LIST_LIMIT), `และอีก ${rows.length - LIST_LIMIT} รายการ`] : rows;
-    return fail(`ไม่พบลูกหนี้ชื่อ "${person}"\n` + (list.length ? `ลูกหนี้ทั้งหมด:\n${list.join("\n")}\nพิมพ์ชื่อให้ตรงอีกครั้ง` : "ตอนนี้ไม่มีลูกหนี้"));
+    return fail(`ไม่พบลูกหนี้ชื่อ "${person}"\n${list.length ? `ลูกหนี้ทั้งหมด:\n${list.join("\n")}\nพิมพ์ชื่อให้ตรงอีกครั้ง` : "ตอนนี้ไม่มีลูกหนี้"}`);
   }
   const name = lumps[0].receivable.person;
   const many = lumps.length > 1;

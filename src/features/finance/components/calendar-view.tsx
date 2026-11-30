@@ -45,9 +45,9 @@ export function CalendarView() {
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-lg font-semibold">ปฏิทินการเงิน</h1>
         <div className="flex items-center gap-1">
-          <button aria-label="เดือนก่อนหน้า" onClick={() => setMonth(addMonths(month, -1))} className="rounded-lg p-2 hover:bg-surface-2"><ChevronLeft size={18} /></button>
+          <button type="button" aria-label="เดือนก่อนหน้า" onClick={() => setMonth(addMonths(month, -1))} className="rounded-lg p-2 hover:bg-surface-2"><ChevronLeft size={18} /></button>
           <span className="min-w-24 text-center text-sm font-medium">{monthLabel(month)}</span>
-          <button aria-label="เดือนถัดไป" onClick={() => setMonth(addMonths(month, 1))} className="rounded-lg p-2 hover:bg-surface-2"><ChevronRight size={18} /></button>
+          <button type="button" aria-label="เดือนถัดไป" onClick={() => setMonth(addMonths(month, 1))} className="rounded-lg p-2 hover:bg-surface-2"><ChevronRight size={18} /></button>
         </div>
       </div>
 
@@ -62,7 +62,7 @@ export function CalendarView() {
               const dayEvents = eventsOn(day);
               const isSelected = day === selectedDay;
               return (
-                <button
+                <button type="button"
                   key={day}
                   onClick={() => setPickedDay(day)}
                   aria-pressed={isSelected}

@@ -193,7 +193,9 @@ function BudgetEditor({ state }: { state: AppState }) {
       store.toast("error", "กรุณาตรวจสอบงบประมาณที่กรอก");
       return;
     }
-    next.forEach((b) => store.upsertBudgetItem(b));
+    next.forEach((b) => {
+      store.upsertBudgetItem(b);
+    });
     store.toast("success", next.length ? "บันทึกงบประมาณแล้ว" : "ไม่มีการเปลี่ยนแปลง");
   }
 

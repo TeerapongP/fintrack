@@ -126,8 +126,8 @@ export function TransactionsView() {
                 {t.tags.length ? <div className="mt-1 flex flex-wrap gap-1">{t.tags.map((g) => <Badge key={g} className="min-w-0 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]">{g}</Badge>)}</div> : null}
               </div>
               <span className={`num shrink-0 whitespace-nowrap text-sm font-semibold ${t.type === "income" ? "text-accent-text" : ""}`}>{formatTHB(t.type === "income" ? t.amountSatang : -t.amountSatang, { sign: true })}</span>
-              <button aria-label="แก้ไข" className="rounded-lg p-2 hover:bg-surface-2" onClick={() => edit(t)}><Pencil size={15} /></button>
-              <button aria-label="ลบ" className="rounded-lg p-2 text-danger-text hover:bg-surface-2" onClick={() => setDel(t)}><Trash2 size={15} /></button>
+              <button type="button" aria-label="แก้ไข" className="rounded-lg p-2 hover:bg-surface-2" onClick={() => edit(t)}><Pencil size={15} /></button>
+              <button type="button" aria-label="ลบ" className="rounded-lg p-2 text-danger-text hover:bg-surface-2" onClick={() => setDel(t)}><Trash2 size={15} /></button>
             </li>
           ))}
         </ul>

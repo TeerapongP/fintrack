@@ -170,7 +170,7 @@ export function Modal({ open, title, onClose, children }: { open: boolean; title
       >
         <div className="flex shrink-0 items-center justify-between gap-2 px-5 pb-4 pt-5">
           <h2 className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">{title}</h2>
-          <button autoFocus onClick={onClose} aria-label="ปิด" className="shrink-0 rounded-lg p-1.5 hover:bg-surface-2"><X size={18} /></button>
+          <button type="button" autoFocus onClick={onClose} aria-label="ปิด" className="shrink-0 rounded-lg p-1.5 hover:bg-surface-2"><X size={18} /></button>
         </div>
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 [overflow-wrap:anywhere]">{children}</div>
       </div>

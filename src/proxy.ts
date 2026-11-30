@@ -13,9 +13,13 @@ export async function proxy(request: NextRequest) {
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (toSet) => {
-        toSet.forEach(({ name, value }) => request.cookies.set(name, value));
+        toSet.forEach(({ name, value }) => {
+          request.cookies.set(name, value);
+        });
         response = NextResponse.next({ request });
-        toSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        toSet.forEach(({ name, value, options }) => {
+          response.cookies.set(name, value, options);
+        });
       },
     },
   });
@@ -29,7 +33,9 @@ export async function proxy(request: NextRequest) {
     decision === "unauthorized"
       ? NextResponse.json({ error: "unauthorized" }, { status: 401 })
       : NextResponse.redirect(new URL("/login", request.url));
-  response.cookies.getAll().forEach((c) => denied.cookies.set(c));
+  response.cookies.getAll().forEach((c) => {
+    denied.cookies.set(c);
+  });
   return denied;
 }
 

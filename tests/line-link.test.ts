@@ -84,10 +84,14 @@ vi.mock("@/lib/supabase/admin", () => ({
           const matched = rows.filter((r) => filters.every((f) => f(r)));
           if (op === "update") {
             if (db.updateError) return resolve({ data: null, error: db.updateError });
-            matched.forEach((r) => Object.assign(r, payload));
+            matched.forEach((r) => {
+              Object.assign(r, payload);
+            });
             return resolve({ data: matched.map((r) => ({ user_id: r.user_id })), error: null });
           }
-          if (op === "delete") matched.forEach((r) => rows.splice(rows.indexOf(r), 1));
+          if (op === "delete") matched.forEach((r) => {
+            rows.splice(rows.indexOf(r), 1);
+          });
           return resolve({ data: matched, error: null });
         },
       };
