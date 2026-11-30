@@ -1,13 +1,6 @@
 import { newId } from "@/lib/uuid";
 import type { AppState } from "./types";
 
-/**
- * Gives every row of `imported` a fresh id unless that id already belongs to `current` (same-account restore), and
- * rewrites the foreign keys (`payments.debtId`, `receivableRepayments.receivableId`) to match. Row ids are primary keys
- * in the cloud; a backup taken from another account carries ids that account owns, and the database would refuse them.
- * Ids are compared in lower case, like `validateState` does, so an upper-case foreign key still finds its parent.
- * Codes (debt codes, category ids) are not ids and stay as they are.
- */
 export function remapIdsForImport(imported: AppState, current: AppState, makeId: () => string = newId): AppState {
   const remapper = <T extends { id: string }>(rows: T[], owned: T[]) => {
     const ownedIds = new Map(owned.map((r) => [r.id.toLowerCase(), r.id]));

@@ -16,20 +16,12 @@ export interface ForecastRow {
   otherDebt: Satang;
   debtTotal: Satang;
   totalExpense: Satang;
-  /** Money transferred back for debts flagged `paidOnBehalf`; part of `remaining`, not of `income` or `totalExpense`. */
   reimbursement: Satang;
-  /** income + reimbursement − totalExpense. */
   remaining: Satang;
-  /** Projected savings pool at the end of the month (actual + projected). */
   savings: Satang;
-  /** Debt still owed after the month, assuming scheduled payments are met. */
   debtBalance: Satang;
 }
 
-/**
- * Month-by-month projection. Rows before `currentMonth` use recorded savings transfers,
- * rows from `currentMonth` on assume the whole leftover is saved (projection, not fact).
- */
 export function buildForecast(
   state: AppState,
   opts: { startMonth?: MonthKey; months?: number; currentMonth: MonthKey },
@@ -74,12 +66,10 @@ export function buildForecast(
   });
 }
 
-/** Whether any month receives a reimbursement, so views only show the column when it matters. */
 export function hasReimbursement(rows: ForecastRow[]): boolean {
   return rows.some((r) => r.reimbursement !== 0);
 }
 
-/** First month in which the debt balance (short-term) reaches zero, null if none unpaid. */
 export function debtFreeMonth(state: AppState): MonthKey | null {
   let last: MonthKey | null = null;
   for (const d of state.debts) {
@@ -95,17 +85,13 @@ export function firstMonthReaching(rows: ForecastRow[], target: Satang): MonthKe
   return rows.find((r) => r.savings >= target)?.month ?? null;
 }
 
-/* ---------------- Scenario planning ---------------- */
-
 export interface Scenario {
   salaryDelta: Satang;
   rentDelta: Satang;
-  /** Monthly fuel cost when the car is used again (replaces the fuel budget). null = unchanged. */
   fuelMonthly: Satang | null;
   carFullPayment: boolean;
   extraIncomeMonthly: Satang;
   payoffDebtIds: string[];
-  /** User-confirmed early payoff discounts (satang) per debt id. */
   payoffDiscounts?: Record<string, Satang>;
   payoffMonth: MonthKey;
   emergencyExpense: { month: MonthKey; amount: Satang } | null;
@@ -134,7 +120,6 @@ export function isScenarioEmpty(sc: Scenario): boolean {
   );
 }
 
-/** Payoff discounts that equal or exceed the balance would make a debt free to close, so the debt is left out. */
 export function scenarioErrors(state: AppState, sc: Scenario): string[] {
   return sc.payoffDebtIds.flatMap((id) => {
     const debt = state.debts.find((d) => d.id === id);
@@ -146,7 +131,6 @@ export function scenarioErrors(state: AppState, sc: Scenario): string[] {
   });
 }
 
-/** Returns a modified COPY of the state. The real data is never touched. */
 export function applyScenario(state: AppState, sc: Scenario): AppState {
   const settings = {
     ...state.settings,

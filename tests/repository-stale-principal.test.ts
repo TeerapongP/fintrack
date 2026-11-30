@@ -42,7 +42,6 @@ describe("a stale tab saving after LINE raised a principal", () => {
     const repayment = { id: "00000000-0000-4000-8000-0000000000b1", receivableId: R1, amountSatang: 55000, receivedOn: "2026-02-01", note: "", voidedAt: null, source: "web" as const };
     const after = { ...tabState, receivableRepayments: [repayment] };
     await saveState(db.client, USER, tabState, after).then(() => undefined, () => undefined);
-    // 550 > the tab's 500 but within the raised 600: the cap uses the cloud principal.
     expect(db.ids("receivable_repayments")).toEqual([repayment.id]);
     expect(principalInDb(db)).toBe(60000);
   });

@@ -27,11 +27,9 @@ export type { Database };
 const isoInstant = (value: string): string => new Date(value).toISOString();
 const HAS_OFFSET = /(Z|[+-]\d{2}:?\d{2})$/i;
 
-/** Client paidAt is Bangkok wall-clock ("YYYY-MM-DDTHH:mm"). Writes carry an explicit +07:00 so timestamptz is exact. */
 const paidAtToTimestamptz = (value: string): string =>
   HAS_OFFSET.test(value) ? value : `${value.length === 16 ? `${value}:00` : value}+07:00`;
 
-/** Reads any timestamptz representation back to Bangkok wall-clock minute. paidAt and voidedAt share this shape. */
 const paidAtFromTimestamptz = (value: string): string => toBangkokWallClock(value);
 const paidAtFromTimestamptzOrNull = (value: string | null): string | null =>
   value === null ? null : paidAtFromTimestamptz(value);
@@ -79,7 +77,6 @@ export function rowsToState(rows: Rows): AppState | null {
       aprPercent: r.apr_percent === null ? null : Number(r.apr_percent),
       allowPartial: r.allow_partial,
       shortTerm: r.short_term,
-      // The column may not exist yet (migration 20261124000900 not applied): a missing value means false.
       paidOnBehalf: r.paid_on_behalf ?? false,
       createdAt: isoInstant(r.created_at),
     })),

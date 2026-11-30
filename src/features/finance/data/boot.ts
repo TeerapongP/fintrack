@@ -1,12 +1,10 @@
 import type { AppState } from "../domain/types";
 import { loadFailureMessage, loadState, type Client } from "./repository";
 
-/** What the server hands the client. `state: null` means the account has no settings row, i.e. it is brand new. */
 export type CloudBoot =
   | { kind: "ready"; userId: string; state: AppState | null; notes?: string[] }
   | { kind: "error"; message: string };
 
-/** Waits before the 2nd and 3rd read attempt, so a failing read gives up after about a second. */
 export const LOAD_BACKOFF_MS = [300, 900];
 
 export interface BootDeps {
@@ -16,10 +14,6 @@ export interface BootDeps {
 
 const defaultDeps: BootDeps = { load: loadState, sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) };
 
-/**
- * Runs on the server. null = nobody signed in (local mode). A failed read is an `error`, never "brand new":
- * treating it as empty would let the client create default rows over data it could not see.
- */
 export async function resolveCloudBoot(client: Client, deps: BootDeps = defaultDeps): Promise<CloudBoot | null> {
   const { data, error } = await client.auth.getUser();
   if (!data.user) {

@@ -6,7 +6,6 @@ import { bodyText, card, expect, go, ROUTES, setTheme, shot, storedState, test, 
 
 const EV = path.resolve(__dirname, "../../evidence");
 
-/** Overflow audit of the current page; returns findings. Elements inside their own horizontal scroller are ignored. */
 async function overflowAudit(page: Page) {
   return page.evaluate(() => {
     const de = document.documentElement;
@@ -52,7 +51,6 @@ for (const width of [320, 375]) {
     }
     fs.mkdirSync(path.join(EV, "r2-overflow"), { recursive: true });
     fs.writeFileSync(path.join(EV, "r2-overflow", `report-${width}.txt`), report.join("\n"));
-    // sticky header must not cover the top of the content
     await page.goto("/");
     const covers = await page.evaluate(() => {
       const h = document.querySelector("header")!.getBoundingClientRect();
@@ -104,7 +102,6 @@ test("r2-1b. calendar popover keyboard: focus, arrows, PageUp, Home, End, Enter,
 });
 
 test("r2-1c. stale validation errors disappear when the value changes", async ({ page }) => {
-  // transactions: date + amount
   await openApp(page, "/transactions");
   await page.getByRole("button", { name: "เพิ่มรายการ", exact: true }).first().click();
   const add = page.getByRole("dialog", { name: "เพิ่มรายการ", exact: true });
@@ -123,7 +120,6 @@ test("r2-1c. stale validation errors disappear when the value changes", async ({
   await expect(add.getByText(/กรอกจำนวนเงินมากกว่า 0/)).toHaveCount(0);
   await shot(page, "r2-stale-errors", "02-transactions-errors-cleared");
 
-  // debts
   await go(page, "Debts");
   await page.getByRole("button", { name: "เพิ่มหนี้", exact: true }).first().click();
   const debt = page.getByRole("dialog", { name: "เพิ่มหนี้" });
@@ -136,7 +132,6 @@ test("r2-1c. stale validation errors disappear when the value changes", async ({
   await expect(debt.getByText("ใส่ชื่อรายการ")).toHaveCount(0);
   await shot(page, "r2-stale-errors", "03-debts-errors-cleared");
 
-  // receivables lent-on + due
   await go(page, "ลูกหนี้");
   await page.getByRole("button", { name: "เพิ่ม", exact: true }).click();
   const r = page.getByRole("dialog", { name: "เพิ่มลูกหนี้" });
@@ -160,7 +155,6 @@ test("r2-1c. stale validation errors disappear when the value changes", async ({
   await expect(r.getByText("วันที่กำหนดคืนไม่ถูกต้อง")).toHaveCount(0);
   await shot(page, "r2-stale-errors", "05-receivable-errors-cleared");
 
-  // settings
   await go(page, "Settings");
   const salary = page.getByLabel("เงินเดือนสุทธิ (บาท)");
   await salary.fill("abc");
@@ -235,7 +229,6 @@ test("r2-3i. midnight: clock moves from 23:59 to 00:01 without reload", async ({
   await expect(c).toContainText("25/11/2026 · ฿50.00");
   await shot(page, "r2-midnight", "05-repayment-25-11-accepted");
 
-  // overview month label and a new transaction, client-side navigation only (no reload)
   await page.getByRole("link", { name: "Overview", exact: true }).click();
   const overviewLabel = await page.getByTestId("month-label").textContent();
   test.info().annotations.push({ type: "overview-month-after-midnight", description: String(overviewLabel) });
@@ -258,7 +251,6 @@ test("r2-3ii. [M] sync badge is readable on mobile", async ({ page }) => {
   for (const width of [320, 375]) {
     await page.setViewportSize({ width, height: 812 });
     await openApp(page);
-    // On phones the idle badge is icon-only by design (text is sr-only, shown visibly only for problem states).
     const badge = page.locator("header").getByRole("status");
     await expect(badge).toBeVisible();
     const m = await badge.evaluate((el) => {
@@ -346,7 +338,6 @@ test("r2-3vi. dark theme scrollbar on the CheckRow list is not bright", async ({
   expect(stats.bright, "pixels brighter than 200/255 in the right edge strip").toBe(0);
 });
 
-// ---- contrast and focus ring
 const lum = (rgb: number[]) => {
   const f = (v: number) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
   return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
@@ -365,7 +356,6 @@ async function colorsOf(page: Page, selector: string, nth = 0) {
       return [r, g, b, a / 255];
     };
     const fg = toRgba(getComputedStyle(el).color);
-    // composite backgrounds from the element upward over the page background
     const layers: number[][] = [];
     for (let p: Element | null = el; p; p = p.parentElement) {
       const c = toRgba(getComputedStyle(p).backgroundColor);
@@ -434,14 +424,13 @@ test("r2-3viii. focus ring is visible on buttons and inputs", async ({ page }) =
     const dialog = page.getByRole("dialog", { name: "เพิ่มรายการ", exact: true });
     const amount = dialog.getByLabel("จำนวนเงิน (บาท)");
     const before = await amount.evaluate((el) => ({ border: getComputedStyle(el).borderColor, outline: getComputedStyle(el).outlineStyle }));
-    await page.keyboard.press("Tab"); // focus walks into the form
+    await page.keyboard.press("Tab");
     await amount.focus();
     await page.waitForTimeout(250);
     const inputFocus = await amount.evaluate((el) => { const s = getComputedStyle(el); return { border: s.borderColor, outlineStyle: s.outlineStyle, outlineWidth: s.outlineWidth, shadow: s.boxShadow }; });
     await dialog.screenshot({ path: path.join(EV, "r2-focus", `input-focused-${theme}.png`) });
     const save = dialog.getByRole("button", { name: "บันทึก", exact: true });
     await amount.press("Shift+Tab");
-    // tab forward to the save button with the keyboard so :focus-visible applies
     await save.focus();
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");

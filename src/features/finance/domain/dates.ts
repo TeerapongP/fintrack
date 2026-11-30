@@ -1,7 +1,7 @@
 import { format, parse } from "date-fns";
 import { th } from "date-fns/locale";
 
-export type MonthKey = string; // "YYYY-MM"
+export type MonthKey = string;
 
 export function monthOf(date: string | Date): MonthKey {
   if (typeof date === "string") return date.slice(0, 7);
@@ -31,7 +31,6 @@ export function daysInMonth(month: MonthKey): number {
   return new Date(y, m, 0).getDate();
 }
 
-/** Clamp a due day (1-31) into the month. */
 export function dateInMonth(month: MonthKey, day: number): string {
   const d = Math.min(Math.max(1, day), daysInMonth(month));
   return `${month}-${String(d).padStart(2, "0")}`;
@@ -42,17 +41,14 @@ export function monthLabel(month: MonthKey, style: "long" | "short" = "long"): s
   return format(d, style === "long" ? "LLLL yyyy" : "LLL yy", { locale: th });
 }
 
-/** 'YYYY-MM-DD[THH:mm...]' -> 'dd/MM/yyyy'. Pure string math, no timezone shift. */
 export function formatDate(iso: string): string {
   return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 }
 
-/** 'YYYY-MM-DDTHH:mm...' -> 'dd/MM/yyyy HH:mm'. */
 export function formatDateTime(iso: string): string {
   return `${formatDate(iso)} ${iso.slice(11, 16)}`;
 }
 
-/** Real calendar date typed as dd/MM/yyyy -> 'YYYY-MM-DD', else null. */
 export function parseDMY(text: string): string | null {
   const match = text.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (!match) return null;
@@ -68,12 +64,10 @@ function isLeapYear(year: number): boolean {
   return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 }
 
-/** 'YYYY-MM' -> 'MM/yyyy'. */
 export function formatMonthSlash(month: MonthKey): string {
   return `${month.slice(5, 7)}/${month.slice(0, 4)}`;
 }
 
-/** 'MM/yyyy' (1-2 digit month) -> 'YYYY-MM', else null. */
 export function parseMonthSlash(text: string): string | null {
   const match = text.trim().match(/^(\d{1,2})\/(\d{4})$/);
   if (!match) return null;

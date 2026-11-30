@@ -18,7 +18,6 @@ function badgeFor(patch: { syncStatus: "saved" | "error" | "saving" }): string {
     TODAY,
   );
   store.setState(patch);
-  // Server rendering reads the initial state; make it read the patched one.
   store.getInitialState = () => store.getState();
   return renderToStaticMarkup(createElement(StoreContext.Provider, { value: store }, createElement(SyncBadge)));
 }

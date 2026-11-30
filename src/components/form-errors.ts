@@ -1,6 +1,5 @@
 export type FieldErrors = Record<string, string>;
 
-/** Drops the errors of the named fields. Returns the same object when none of them had an error. */
 export function clearErrors(errors: FieldErrors, ...keys: string[]): FieldErrors {
   if (!keys.some((key) => key in errors)) return errors;
   const next = { ...errors };
@@ -8,10 +7,6 @@ export function clearErrors(errors: FieldErrors, ...keys: string[]): FieldErrors
   return next;
 }
 
-/**
- * Drops the error of every field whose value differs between two drafts, plus the errors of fields that depend on it
- * (`dependents`, e.g. changing `remaining` also invalidates the `total` error). Returns the same object when nothing changed.
- */
 export function pruneChangedErrors<T extends object>(
   errors: FieldErrors, previous: T, next: T, dependents: Record<string, string[]> = {},
 ): FieldErrors {

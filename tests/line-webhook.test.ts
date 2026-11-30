@@ -45,7 +45,6 @@ vi.mock("@/lib/supabase/admin", () => ({
         },
         maybeSingle: () => {
           if (table === "user_settings") return Promise.resolve({ data: { user_id: "user-1" } });
-          // The claim that made the insert fail is a real one: its save began, so the event is finished for good.
           if (table === "line_processed_messages" && mocks.claimError) {
             const startedAt = new Date().toISOString();
             return Promise.resolve({ data: { processed_at: startedAt, save_started_at: startedAt }, error: null });

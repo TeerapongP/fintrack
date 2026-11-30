@@ -7,10 +7,6 @@ import { createNov2026State } from "./fixtures/nov-2026";
 import { fakeAdmin } from "./helpers/fake-admin";
 import { fakeSupabase } from "./helpers/fake-supabase";
 
-/**
- * Black-box tests: signed LINE webhook bodies go through the real route handler, the real loadState/saveState and the
- * real command parser; only the database (in-memory fakes) and LINE's reply endpoint (fetch) are replaced.
- */
 const holder = vi.hoisted(() => ({ client: null as unknown }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => holder.client }));
 
@@ -29,7 +25,6 @@ const lineBody = (messageId: string, text: string, lineUser = LINE_USER) =>
 const request = (body: string, signature: string | null = sign(body)) =>
   new Request("http://localhost/api/line/webhook", { method: "POST", headers: signature ? { "x-line-signature": signature } : {}, body });
 
-/** Recording builder for user_settings: the webhook reads it by line_user_id and links it (admin), loadState/saveState use the domain fake. */
 function compositeClient(domain: ReturnType<typeof fakeSupabase>, admin: ReturnType<typeof fakeAdmin>) {
   const TERMINAL = new Set(["maybeSingle", "range", "then", "single"]);
   const settingsBuilder = () => {
@@ -63,14 +58,11 @@ interface Env {
   domain: ReturnType<typeof fakeSupabase>;
   admin: ReturnType<typeof fakeAdmin>;
   fetchMock: ReturnType<typeof vi.fn>;
-  /** Sends a text as a new LINE message (or a given id) and returns the HTTP status and the reply text sent to LINE (null: none). */
   say: (text: string, messageId?: string) => Promise<{ status: number; reply: string | null }>;
   receivables: () => Record<string, unknown>[];
-  /** The state the web would load for this user (same loadState + domain), the source of truth for the #n the web shows. */
   webState: () => Promise<AppState>;
   repayments: (activeOnly?: boolean) => Record<string, unknown>[];
   payments: () => Record<string, unknown>[];
-  /** Every reply sent so far. */
   replies: () => string[];
 }
 
@@ -93,7 +85,6 @@ async function setup(options: { linked?: boolean; seed?: (state: AppState) => Ap
   let counter = 0;
   const say: Env["say"] = async (text, messageId) => {
     tick += 1;
-    // Each message arrives a minute later, so lumps added one after the other differ in createdAt like they do in real life.
     vi.setSystemTime(new Date(START + tick * 60_000));
     const before = fetchMock.mock.calls.length;
     counter += 1;
@@ -127,7 +118,6 @@ afterEach(() => {
 });
 
 
-/** Seeds receivables the way the web does: normalizePersonName on the typed name, then the domain addReceivable. */
 function webAdded(rows: { id: string; typedName: string; baht: number; createdAt: string; description?: string }[]) {
   return (state: AppState): AppState => {
     let next = state;
@@ -209,7 +199,6 @@ describe("(P2) ambiguity lists carry the web numbers, repaid lumps keep theirs",
     expect(res.reply).not.toContain("฿500.00 ได้คืนแล้ว ฿500.00");
     expect(hashNumbers(res.reply!).slice(0, 2)).toEqual([lumpNumber(web, byId(web, id(2)))!, lumpNumber(web, byId(web, id(3)))!]);
     expect(JSON.stringify(env.repayments())).toBe(before);
-    // The repaid lump is still addressable by its number, and refused as paid.
     const paid = await env.say("เปา X #1 100");
     expect(paid.reply).toContain("จ่ายครบแล้ว");
     expect(JSON.stringify(env.repayments())).toBe(before);
@@ -239,7 +228,6 @@ describe("(P3) raw rows with double spaces, odd case and edge spaces", () => {
   ])(s);
   async function seeded() {
     const env = await setup({ seed: oddRows });
-    // Older / hand-edited rows: what the DB can hold even though the web now normalizes.
     const rows = env.domain.table("receivables");
     rows.get(id(2))!.person = "pao  x";
     rows.get(id(3))!.person = "  PAO X  ";
@@ -291,13 +279,11 @@ describe("(P3) raw rows with double spaces, odd case and edge spaces", () => {
 
 describe("(P4) createdAt oddities decide the number the same way for LINE and the web", () => {
   it("should order mixed Z and +00:00 timestamps by instant, not by text", async () => {
-    // Text order would put +00:00 (A) before Z (B); by instant A=10:00 is after B=09:00.
     const env = await setup({ seed: webAdded([
       { id: id(1), typedName: "เปา X", baht: 111, createdAt: "2026-11-20T10:00:00+00:00" },
       { id: id(2), typedName: "เปา X", baht: 222, createdAt: "2026-11-20T09:00:00Z" },
       { id: id(3), typedName: "เปา X", baht: 333, createdAt: "2026-11-20T09:30:00.000+00:00" },
     ]) });
-    // Raw rows keep the text exactly as the database could return it.
     const web = await env.webState();
     const expected = [id(1), id(2), id(3)].map((rid) => lumpNumber(web, byId(web, rid)));
     expect(expected).toEqual([3, 1, 2]);

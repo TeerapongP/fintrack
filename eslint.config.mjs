@@ -20,11 +20,8 @@ const eslintConfig = defineConfig([
       ],
     },
   },
-  // This file spells the banned hook names out as data, so the syntax ban cannot apply to it. Everything else keeps it.
   { files: ["eslint.config.mjs"], rules: { "no-restricted-syntax": "off" } },
-  // Override default ignores of eslint-config-next.
   globalIgnores([
-    // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
     "build/**",

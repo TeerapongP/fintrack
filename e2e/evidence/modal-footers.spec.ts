@@ -6,7 +6,6 @@ import { expect, go, test } from "./support";
 const OUT = path.resolve(__dirname, "../../evidence/modal-footers");
 const WIDTHS = [320, 375] as const;
 
-/** Every button of the open dialog is fully inside the dialog and the viewport, and the body does not scroll sideways. */
 async function checkDialog(page: Page, name: string, width: number) {
   const dialog = page.getByRole("dialog").last();
   await expect(dialog).toBeVisible();
@@ -75,8 +74,6 @@ for (const width of WIDTHS) {
     await openAndCheck(page, "budget-add", width, () => page.getByRole("button", { name: "เพิ่มรายการ", exact: true }).click());
   });
 
-  // The local-data migration dialog needs a cloud session (Supabase), which the e2e harness does not have. It is the
-  // shared ConfirmModal, so a real ConfirmModal is opened and its two buttons get the migration dialog's exact labels.
   test(`ConfirmModal footer holds the long migration labels at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await openApp(page);

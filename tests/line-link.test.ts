@@ -22,7 +22,6 @@ const db = vi.hoisted(() => ({
   rpcError: null as { message: string } | null,
 }));
 
-// Mirrors supabase/migrations/20261124000200_line_limiter_atomic.sql; the SQL itself is not executed by unit tests.
 const WINDOW_MS = 900_000;
 function bumpCounter(key: string): number {
   const nowMs = Date.now();
@@ -178,8 +177,6 @@ describe("line link flow", () => {
 
   it("should accept a freshly issued code once the 15 minute window has passed while still inside the code's own ten minutes", async () => {
     for (let i = 0; i < 5; i += 1) await POST(linkRequest("ZZZZ2345"));
-    // The five failures started the window at 10:05, so it ends at 10:20:00. The original code (expires 10:10) is long
-    // dead by then, so the user asks for a new one at 10:12, valid for the real TTL until 10:22.
     vi.setSystemTime(new Date("2026-11-24T10:12:00Z"));
     db.settings[0].line_link_code = "WXYZ2345";
     db.settings[0].line_link_expires_at = new Date(Date.now() + LINK_CODE_TTL_MS).toISOString();

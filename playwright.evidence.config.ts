@@ -2,7 +2,6 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 3100;
 
-/** Evidence run: records a video and a screenshot for every test under evidence/artifacts. */
 export default defineConfig({
   testDir: "./e2e/evidence",
   outputDir: "./evidence/artifacts",
@@ -16,7 +15,6 @@ export default defineConfig({
     video: "on",
     screenshot: "on",
     trace: "off",
-    // Headless Chromium hides scrollbars by default; keep them so themed scrollbars are visible in screenshots.
     launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] },
   },
   projects: [

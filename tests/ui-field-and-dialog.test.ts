@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { wrapTabIndex } from "@/components/focus-trap";
 import { ConfirmModal, DateInput, Field as FieldComponent, Input, Select } from "@/components/ui";
 
-/** Field requires children in its props type; tests pass them the createElement way. */
 const Field = FieldComponent as unknown as ComponentType<{ label: string; error?: string }>;
 const render = (node: ReactNode) => renderToStaticMarkup(node as ReactElement);
 

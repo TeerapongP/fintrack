@@ -28,7 +28,6 @@ export const browserDeps: BrowserDeps = {
 
 const declinedKey = (userId: string) => `fintrack:upload-declined:${userId}`;
 
-/** Read-only on purpose: it runs during render, so it must not write. A failed write later flips the flag (see the store). */
 function storageUsable(storage: LocalStorageLike | null): boolean {
   if (!storage) return false;
   try {
@@ -39,7 +38,6 @@ function storageUsable(storage: LocalStorageLike | null): boolean {
   }
 }
 
-/** Browser only (called from a lazy initializer that never runs on the server). */
 export function createLocalStore(deps: BrowserDeps = browserDeps, today?: string, clock?: () => string): FintrackStore {
   const storage = deps.storage();
   const raw = readLocalRaw(storage);
@@ -52,10 +50,6 @@ export function createLocalStore(deps: BrowserDeps = browserDeps, today?: string
   );
 }
 
-/**
- * Cloud store for a signed-in user. Safe to create on the server: it reads localStorage only when a browser provides it,
- * only to look for local data to offer for upload. It never writes financial data to localStorage.
- */
 export function createCloudStore(
   boot: ReadyBoot,
   deps: BrowserDeps = browserDeps,
@@ -90,21 +84,18 @@ export function createCloudStore(
             storage.removeItem(LOCAL_KEY);
             storage.removeItem(declinedKey(boot.userId));
           } catch {
-            /* storage blocked: nothing to remove */
           }
         },
         markDeclined: () => {
           try {
             storage.setItem(declinedKey(boot.userId), "1");
           } catch {
-            /* the prompt may come back next visit */
           }
         },
         clearDeclined: () => {
           try {
             storage.removeItem(declinedKey(boot.userId));
           } catch {
-            /* nothing to clear */
           }
         },
       };

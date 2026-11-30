@@ -8,10 +8,6 @@ import { runSimulation, type SimInput } from "@/features/finance/domain/simulato
 import type { AppState, Debt, DebtPayment } from "@/features/finance/domain/types";
 import { createNov2026State } from "./fixtures/nov-2026";
 
-/* Black-box tests for the "paid on behalf" reimbursement feature, written from the spec.
- * Scenario: net salary 45,000, two car loans of 5,908 x 44 (one paid for someone else), a student loan,
- * PayNext debts and one rent budget item. All figures are synthetic. */
-
 const START: MonthKey = "2026-11";
 const NET_SALARY = toSatang("45000");
 const CAR = toSatang("5908");
@@ -71,7 +67,6 @@ const without = (state: AppState, code: string): AppState => ({ ...state, debts:
 const code = (state: AppState, c: string) => state.debts.find((d) => d.code === c)!;
 const monthAt = (i: number): MonthKey => addMonths(START, i);
 
-/** Expected cash due in month index `i` computed straight from the specs, never from the app. */
 const owed = (specs: Spec[], i: number, only?: (s: Spec) => boolean) =>
   specs.filter((s) => (only ? only(s) : true)).reduce((sum, s) => sum + (i >= 0 && i < s.count ? s.monthly : 0), 0);
 
@@ -306,7 +301,6 @@ describe("tester: hasReimbursement decides the UI column and caption", () => {
     const base = buildForecast(state, { months: 36, currentMonth: START });
     const scenarioRows = buildForecast(applyScenario(state, payoff), { months: 36, currentMonth: START });
     expect(hasReimbursement(base)).toBe(true);
-    // Payoff month reimburses the payoff cash, afterwards nothing is reimbursed.
     expect(scenarioRows[0].reimbursement).toBe(CAR * CAR_MONTHS);
     expect(scenarioRows.slice(1).every((r) => r.reimbursement === 0)).toBe(true);
   });
@@ -359,7 +353,6 @@ describe("tester: reimbursement boundaries", () => {
       const s = monthSummary(state, monthAt(i));
       expect(s.reimbursementSatang, `month ${i}`).toBe(s.debtBurdenSatang);
     }
-    // A payoff settles every still-unpaid slot, so the payoff month carries the payoff cash and later months nothing.
     expect(monthSummary(state, monthAt(2)).reimbursementSatang).toBe(toSatang("3000"));
     expect(monthSummary(state, monthAt(3)).reimbursementSatang).toBe(0);
     expect(monthSummary(state, monthAt(4)).reimbursementSatang).toBe(0);
@@ -373,7 +366,6 @@ describe("tester: reimbursement boundaries", () => {
     expect(s.reimbursementSatang).toBe(toSatang("1300"));
     expect(s.ownDebtBurdenSatang).toBe(0);
     expect(s.incomeSatang).toBe(NET_SALARY);
-    // The partial cuts the LAST slot, so the final month shrinks and the reimbursement follows it.
     expect(monthSummary(state, monthAt(4)).reimbursementSatang).toBe(toSatang("700"));
   });
 
@@ -477,7 +469,6 @@ describe("tester: simulator with flagged debts", () => {
   it("should add back only the part of the cost that the horizon did not repay when an own debt is closed in a short horizon", () => {
     const o = own();
     const r = runSimulation(stateOf([o]), input({ candidateIds: ids(o), customIds: ids(o), horizonMonths: 3 }));
-    // Paid 6,000 in month one instead of 1,000, then saved 1,000 in each of the next two months: 3,000 short, plus 6,000 added back.
     expect(gain(r)).toBe(MONTHLY * 3);
   });
 
@@ -556,7 +547,6 @@ describe("tester: simulator with flagged debts", () => {
     r.rows.forEach((row, i) => {
       expect(row.reimbursement, `reimb ${i}`).toBe(r.baselineRows[i].reimbursement);
     });
-    // The flagged debt keeps its own schedule: the gap to an own-only run is exactly the flagged balance.
     const ownOnly = runSimulation(stateOf([o]), input({ strategy: "custom", extraMonthlySatang: toSatang("500"), candidateIds: [], horizonMonths: 6 }));
     r.rows.forEach((row, i) => {
       expect(row.debtBalance - ownOnly.rows[i].debtBalance, `flagged balance ${i}`).toBe(Math.max(0, 5 - i) * MONTHLY);

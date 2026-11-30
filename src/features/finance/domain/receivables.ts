@@ -10,7 +10,6 @@ export function receivedAmount(receivable: Receivable, repayments: ReceivableRep
   );
 }
 
-/** Outstanding amount; never negative. */
 export function outstanding(receivable: Receivable, repayments: ReceivableRepayment[]): Satang {
   return Math.max(0, receivable.principalSatang - receivedAmount(receivable, repayments));
 }
@@ -19,7 +18,6 @@ export function totalOutstanding(state: Pick<AppState, "receivables" | "receivab
   return sumSatang(state.receivables.map((r) => outstanding(r, state.receivableRepayments)));
 }
 
-/** Adds a repayment after the same checks the database enforces. `today` is the Bangkok calendar date. */
 export function receiveRepayment(
   state: AppState,
   receivableId: string,
@@ -57,7 +55,6 @@ export function isSettled(receivable: Receivable, repayments: ReceivableRepaymen
   return outstanding(receivable, repayments) === 0;
 }
 
-/** Removes a receivable once repaid (or when forced, e.g. entered by mistake). Repayments go with it. */
 export function removeReceivable(
   state: AppState,
   receivableId: string,
@@ -85,7 +82,6 @@ const isIsoDate = (value: string): boolean => {
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
 };
 
-/** Adds a receivable after the same checks the database enforces. `today` is the Bangkok calendar date. */
 export function addReceivable(
   state: AppState,
   receivable: Receivable,
@@ -104,10 +100,8 @@ export function addReceivable(
   return { ok: true, state: { ...state, receivables: [...state.receivables, receivable] } };
 }
 
-/** A name as stored: trimmed, inner whitespace collapsed (what LINE already does to every message). */
 export const normalizePersonName = (person: string): string => person.trim().replace(/\s+/g, " ");
 
-/** The key two names are compared by on LINE and the web. It also collapses whitespace so older rows with double spaces still match. */
 export const nameKey = (person: string): string => normalizePersonName(person).toLowerCase();
 
 const createdTime = (r: Receivable): number => {
@@ -115,7 +109,6 @@ const createdTime = (r: Receivable): number => {
   return Number.isFinite(time) ? time : Number.POSITIVE_INFINITY;
 };
 
-/** By instant (so `Z` and `+00:00` mix safely), an unreadable or missing createdAt last, then by lower-cased id. */
 function compareCreated(a: Receivable, b: Receivable): number {
   const x = createdTime(a);
   const y = createdTime(b);
@@ -125,10 +118,6 @@ function compareCreated(a: Receivable, b: Receivable): number {
   return ida < idb ? -1 : ida > idb ? 1 : 0;
 }
 
-/**
- * The receivables of one name (trimmed, spaces collapsed, case-insensitive), numbered from 1 by createdAt then id. Repaid ones keep their
- * number, so repaying #1 changes nothing; deleting one renumbers the ones after it.
- */
 export function lumpsNamed(state: Pick<AppState, "receivables">, person: string): { receivable: Receivable; n: number }[] {
   return state.receivables
     .filter((r) => nameKey(r.person) === nameKey(person))
@@ -136,13 +125,11 @@ export function lumpsNamed(state: Pick<AppState, "receivables">, person: string)
     .map((receivable, index) => ({ receivable, n: index + 1 }));
 }
 
-/** The `#n` of a receivable, or null when it is the only one of its name. LINE and the web both show exactly this number. */
 export function lumpNumber(state: Pick<AppState, "receivables">, receivable: Receivable): number | null {
   const lumps = lumpsNamed(state, receivable.person);
   return lumps.length > 1 ? (lumps.find((l) => l.receivable.id === receivable.id)?.n ?? null) : null;
 }
 
-/** Adds `amountSatang` to a receivable's principal (money lent again to the same person). Never lowers it, never passes the exact-integer ceiling. */
 export function raisePrincipal(
   state: AppState,
   receivableId: string,
@@ -169,11 +156,6 @@ export interface ReceivablePatch {
   dueDate?: string | null;
 }
 
-/**
- * Edits the description, principal, lent date or due date of one receivable. The person, id, createdAt and repayments never change
- * (so the `#n` numbering and LINE matching stay put). The principal may not drop below what was already received, mirroring the database
- * trigger `receivables_principal_covers_repayments`. `today` is the Bangkok calendar date.
- */
 export function updateReceivable(
   state: AppState,
   receivableId: string,

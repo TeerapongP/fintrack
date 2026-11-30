@@ -20,7 +20,6 @@ function browser(initial: Record<string, string>) {
   return { files, storage, deps };
 }
 
-/** A local copy that parses but fails validation, with trailing whitespace so a re-serialized copy would differ byte for byte. */
 const invalidRaw = () => {
   const broken = createNov2026State(NOW);
   broken.debts[0] = { ...broken.debts[0], id: "not-a-uuid" };

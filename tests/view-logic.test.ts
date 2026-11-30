@@ -13,7 +13,6 @@ const NOW = new Date("2026-11-24T00:00:00Z");
 const MONTH = "2026-11";
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-/** `count` debts, each with a distinct monthly amount and 2 to 21 remaining installments, half of them open to partial payments. */
 function largeState(count: number): AppState {
   const base = createEmptyState(NOW);
   const debts: Debt[] = Array.from({ length: count }, (_, i) => ({
@@ -72,11 +71,9 @@ describe("cashflow and forecast on a large account", () => {
   it("should forecast month one from the independently summed installments, and stay quick", () => {
     const started = performance.now();
     const rows = buildForecast(state, { months: 36, currentMonth: MONTH });
-    // Only a guard against a pathological blow-up (it takes well under a second); correctness is asserted below.
     expect(performance.now() - started).toBeLessThan(60_000);
     expect(rows.every((r) => finiteRow(r as unknown as Record<string, unknown>))).toBe(true);
 
-    // Independent: a debt owes its monthly amount in month k when k < remaining installments (all start in November).
     const owed = (k: number) => state.debts.reduce((sum, d, i) => sum + (k < 2 + (i % 20) ? d.monthlyPaymentSatang : 0), 0);
     expect(rows[0].debtTotal).toBe(owed(0));
     expect(rows[5].debtTotal).toBe(owed(5));
@@ -101,7 +98,6 @@ describe("cashflow and forecast on a large account", () => {
   it("should write insights and the total debt for a large account, listing every debt due within three days", () => {
     const rows = buildForecast(state, { months: 36, currentMonth: MONTH });
     const insights = buildInsights(state, MONTH, MONTH, rows, "2026-11-24");
-    // due days 24 to 27 are within three days of 24 Nov (dueDay = index % 31 + 1, so 3 in 31 indexes)
     const dueSoon = state.debts.filter((d) => d.dueDay !== null && d.dueDay >= 24 && d.dueDay <= 27).length;
     expect(insights.find((i) => i.id === "due")?.text.split(", ")).toHaveLength(dueSoon);
     const totalOwed = state.debts.reduce((sum, d, i) => sum + (1 + (i % 20)) * d.monthlyPaymentSatang, 0);
@@ -154,7 +150,6 @@ describe("calendar events", () => {
   it("should handle a large account without dropping events", () => {
     const state = largeState(1_000);
     const { events, unknown } = buildCalendarEvents(state, "2026-12");
-    // December: every debt with at least two installments left and nothing paid for December is unpaid
     expect(events).toHaveLength(1_000);
     expect(unknown.filter((u) => u.id.startsWith("debt-"))).toHaveLength(0);
     expect(events.map((e) => e.day)).toEqual([...events.map((e) => e.day)].sort((a, b) => a - b));
@@ -237,7 +232,6 @@ describe("validation numbers, computed without the production functions", () => 
   });
 
   it("should round the debt-to-income ratio to one decimal place, half up, from integer division", () => {
-    // 1,390,278 / 3,911,575 = 0.355430... so 35.5 %
     const tenths = Math.floor((burden * 1000 * 2 + state.settings.netSalarySatang) / (state.settings.netSalarySatang * 2));
     expect(tenths).toBe(355);
     expect(computeKpis(state, MONTH).dtiPct).toBe(tenths / 10);

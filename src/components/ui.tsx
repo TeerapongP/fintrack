@@ -64,7 +64,6 @@ interface FieldWiring {
 }
 const FieldContext = createContext<FieldWiring | null>(null);
 
-/** The id / aria-describedby a control inside a `Field` takes unless it sets its own. */
 function useFieldWiring(own: { id?: string; "aria-describedby"?: string }) {
   const field = useContext(FieldContext);
   return {
@@ -73,10 +72,6 @@ function useFieldWiring(own: { id?: string; "aria-describedby"?: string }) {
   };
 }
 
-/**
- * A labelled control. The label is a sibling `<label for>`, not a wrapper, so the control's accessible name is exactly
- * the label text (never the calendar button or the error text), and interactive content may sit inside the field.
- */
 export function Field({ label, error, children }: { label: string; error?: string | null; children: ReactNode }) {
   const id = useId();
   const wiring: FieldWiring = { id: `${id}-control`, errorId: `${id}-error`, hasError: Boolean(error) };
@@ -178,13 +173,8 @@ export function Modal({ open, title, onClose, children }: { open: boolean; title
   );
 }
 
-/** Footer of a dialog: buttons wrap onto their own row, and a label wider than the dialog wraps instead of overflowing. */
 export const MODAL_FOOTER = "flex flex-wrap justify-end gap-2 [&>button]:max-w-full [&>button]:whitespace-normal";
 
-/**
- * Three ways out, each with its own callback: `onConfirm` (the confirm button), `onCancel` (the cancel button) and
- * `onDismiss` (Esc, backdrop, the X). `onClose` runs after any of them so a caller that only tracks "open" needs nothing else.
- */
 export function ConfirmModal({
   open, title, body, confirmLabel = "ยืนยัน", cancelLabel = "ยกเลิก", danger, onConfirm, onCancel, onDismiss, onClose,
 }: {
@@ -204,7 +194,6 @@ export function ConfirmModal({
 
 const MONEY = /-?฿[\d,]+\.\d{2}/g;
 
-/** Text where every money amount (with its minus sign) is one unbreakable piece, so "-" never sits alone on a line. */
 export function MoneyText({ text }: { text: string }) {
   const parts: ReactNode[] = [];
   let last = 0;
@@ -230,7 +219,6 @@ export function Kpi({ label, value, hint, tone }: { label: string; value: string
 interface MaskedFieldProps {
   value: string;
   onChange: (value: string) => void;
-  /** Fires on every edit: true when text was typed that does not form a valid value. */
   onInvalidChange?: (invalid: boolean) => void;
   id?: string;
   "aria-label"?: string;
@@ -249,10 +237,6 @@ interface MaskedConfig {
   invalidText: string;
 }
 
-/**
- * Text input that masks while typing, emits a normalized value ("" while the text is incomplete or invalid)
- * and re-syncs when the parent changes the value, without effects.
- */
 function useMaskedText(value: string, config: MaskedConfig, accept: (parsed: string) => string | null) {
   const [text, setText] = useState(() => (value ? config.format(value) : ""));
   const [lastValue, setLastValue] = useState(value);
@@ -292,7 +276,6 @@ function FieldError({ text }: { text: string | null }) {
   return text ? <span role="alert" className="text-danger-text">{text}</span> : null;
 }
 
-/** dd/MM/yyyy text field with an inline calendar. Value is ISO "yyyy-MM-dd" or "" when empty/invalid. */
 export function DateInput({
   value, onChange, onInvalidChange, min, max, placeholder, className, ...rest
 }: MaskedFieldProps & { min?: string; max?: string }) {
@@ -328,7 +311,6 @@ export function DateInput({
       <div
         className="relative"
         onKeyDown={(e) => {
-          // Escape on the field or the calendar button closes only the popover, never the dialog around it.
           if (escapeClosesPopover(e.key, open)) {
             e.preventDefault();
             e.stopPropagation();
@@ -397,14 +379,12 @@ function CalendarPopover({
   onDismiss: () => void;
 }) {
   const gridRef = useRef<HTMLDivElement | null>(null);
-  // Keeps the popover inside the dialog (or the viewport): a field in the right-hand column slides it left.
   const placePopover = useCallback((node: HTMLDivElement | null) => {
     if (!node) return;
     const bound = node.closest('[role="dialog"]')?.getBoundingClientRect().right ?? window.innerWidth;
     const over = node.getBoundingClientRect().right - Math.min(bound - 20, window.innerWidth - 8);
     if (over > 0) node.style.marginLeft = `-${Math.ceil(over)}px`;
   }, []);
-  // The popover mounts only when it opens, so this stable ref callback moves focus to the grid exactly once per open.
   const mountGrid = useCallback((node: HTMLDivElement | null) => {
     gridRef.current = node;
     node?.focus();
@@ -492,7 +472,6 @@ function CalendarPopover({
   );
 }
 
-/** MM/yyyy text field. Value is "yyyy-MM" or "". */
 export function MonthInput({ value, onChange, onInvalidChange, placeholder, className, ...rest }: MaskedFieldProps) {
   const f = useMaskedText(value, monthConfig, () => null);
   const wiring = useFieldWiring(rest);
@@ -517,7 +496,6 @@ export function MonthInput({ value, onChange, onInvalidChange, placeholder, clas
   );
 }
 
-/** HH:mm 24h text field. Value is "HH:mm" or "". */
 export function TimeInput({ value, onChange, onInvalidChange, placeholder, className, ...rest }: MaskedFieldProps) {
   const f = useMaskedText(value, timeConfig, () => null);
   const wiring = useFieldWiring(rest);
@@ -542,7 +520,6 @@ export function TimeInput({ value, onChange, onInvalidChange, placeholder, class
   );
 }
 
-/** Touch-friendly selectable row. The whole row toggles; `children` render below the row without toggling. */
 export function CheckRow({
   checked, onChange, label, hint, amount, disabled, children,
 }: {
@@ -575,7 +552,6 @@ export function CheckRow({
   );
 }
 
-/** Select-all / clear buttons plus a summary of the current selection. */
 export function SelectionBar({
   selectedCount, totalCount, summary, onSelectAll, onClear,
 }: { selectedCount: number; totalCount: number; summary: string; onSelectAll: () => void; onClear: () => void }) {

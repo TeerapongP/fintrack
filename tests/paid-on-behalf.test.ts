@@ -9,7 +9,6 @@ import { createNov2026State } from "./fixtures/nov-2026";
 const USER_ID = "00000000-0000-4000-8000-000000000001";
 const seed = () => createNov2026State(new Date("2026-11-24T00:00:00Z"));
 
-/** A payload written before the flag existed: every debt lacks `paidOnBehalf`. */
 function withoutFlag(state: ReturnType<typeof seed>) {
   return { ...state, debts: state.debts.map((d) => Object.fromEntries(Object.entries(d).filter(([key]) => key !== "paidOnBehalf"))) };
 }
@@ -90,7 +89,6 @@ describe("DTI and cash out with paidOnBehalf", () => {
     const kBoth = computeKpis(both, MONTH);
     expect(kBoth.dtiPct).toBe(kOwn.dtiPct);
     expect(kBoth.debtBurden).toBe(kOwn.debtBurden + 200000);
-    // The 2,000 baht instalment leaves the account but is transferred back in full, so available cash is unchanged.
     expect(kBoth.available).toBe(kOwn.available);
     expect(monthSummary(both, MONTH).ownDebtBurdenSatang).toBe(100000);
   });

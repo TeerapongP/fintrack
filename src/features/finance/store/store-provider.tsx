@@ -38,20 +38,11 @@ function LocalStoreProvider({ children }: { children: ReactNode }) {
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }
 
-/**
- * Local mode reads localStorage, so it mounts only on the client; the server renders the placeholder. Nothing the server
- * rendered has to match, and those pages may be prerendered at build time, so the client clock supplies today's date.
- */
 function LocalStoreGate({ children }: { children: ReactNode }) {
   const isClient = useSyncExternalStore(subscribeNever, () => true, () => false);
   return isClient ? <LocalStoreProvider>{children}</LocalStoreProvider> : <Loading />;
 }
 
-/**
- * `cloud` comes from the server layout: null = local mode, `error` = the account could not be read. `today` is the
- * Bangkok date the server rendered the signed-in (per-request) page with; the cloud store uses it for its first render,
- * so the server and the client agree even when they render on either side of Bangkok midnight.
- */
 export function StoreProvider({ cloud, today, children }: { cloud: CloudBoot | null; today?: string; children: ReactNode }) {
   if (cloud?.kind === "error") return <CloudLoadError message={cloud.message} />;
   if (cloud) return <CloudStoreProvider boot={cloud} today={today}>{children}</CloudStoreProvider>;

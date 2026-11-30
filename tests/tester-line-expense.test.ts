@@ -20,7 +20,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => holder.admin }
 import { POST } from "@/app/api/line/webhook/route";
 
 const NOW = "2026-11-24T10:30";
-const MAX_BAHT = "90071992547409.91"; // Number.MAX_SAFE_INTEGER satang
+const MAX_BAHT = "90071992547409.91";
 const MAX_PLUS_ONE_BAHT = "90071992547409.92";
 const base = (): AppState => createNov2026State(new Date("2026-11-24T10:00:00.000Z"));
 const run = (text: string, state: AppState = base(), now = NOW) => applyLineCommand(state, parseLineMessage(text), now);
@@ -306,7 +306,6 @@ describe("tester: เมื่อวาน and Bangkok time through the webhook"
   let admin: ReturnType<typeof fakeAdmin>;
   const savedTransactions = (): Transaction[] => (holder.saveState.mock.calls.at(-1)![3] as AppState).transactions;
   const lastReply = (): string => JSON.parse(fetchMock.mock.calls.at(-1)![1].body as string).messages[0].text as string;
-  /** Sends one message at the given instant (UTC ISO) and returns the saved transaction. */
   const sendAt = async (utc: string, text: string) => {
     vi.setSystemTime(new Date(utc));
     counter += 1;
@@ -444,7 +443,7 @@ describe("tester: reply content", () => {
   it("should total only the same category and month when other entries exist", () => {
     let state = run("ใช้ อาหาร 100").state;
     state = run("ใช้ เดินทาง 40", state).state;
-    state = run("ใช้ เมื่อวาน อาหาร 10", { ...state }, "2026-12-01T09:00").state; // November, same category
+    state = run("ใช้ เมื่อวาน อาหาร 10", { ...state }, "2026-12-01T09:00").state;
     const reply = run("ใช้ อาหาร 5", state, "2026-12-01T10:00").reply;
     expect(reply).toContain("ค่าอาหาร เดือน ธันวาคม 2026 รวม ฿5.00");
   });
@@ -462,8 +461,8 @@ describe("tester: note length", () => {
   });
 
   it("should count the unknown word toward the limit when it becomes the note", () => {
-    expect(run(`ใช้ ${"ข".repeat(50)} 65 ${note(49)}`).ok).toBe(true); // 50 + space + 49 = 100
-    expect(run(`ใช้ ${"ข".repeat(50)} 65 ${note(50)}`).ok).toBe(false); // 101
+    expect(run(`ใช้ ${"ข".repeat(50)} 65 ${note(49)}`).ok).toBe(true);
+    expect(run(`ใช้ ${"ข".repeat(50)} 65 ${note(50)}`).ok).toBe(false);
   });
 
   it("should apply the same limit to income notes", () => {
@@ -502,7 +501,6 @@ describe("tester: the no-keyword shortcut", () => {
 
   it("should not add a payment word or a note through the shortcut", () => {
     const result = run("เซเว่น 109 โอน");
-    // spec allows only "exactly one word + amount": whatever happens must not create a hidden transaction with a wrong amount
     for (const tx of result.state.transactions) expect(tx.amountSatang).toBe(10900);
     expect(result.state.receivableRepayments).toHaveLength(0);
   });

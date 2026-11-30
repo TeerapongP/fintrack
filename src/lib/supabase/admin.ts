@@ -1,7 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 
-/** Server-only. The service-role key bypasses RLS and must never reach the browser. */
 export function createAdminClient() {
   if (typeof window !== "undefined") throw new Error("createAdminClient is server-only");
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

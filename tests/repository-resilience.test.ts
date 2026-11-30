@@ -776,7 +776,6 @@ describe("rename cycles and temporary debt codes", () => {
     seedAll(db, before);
     const original = db.table("debts").get(uuid(101))!;
     expect(original.code).toBe("A");
-    // the database "goes down" the moment the temporary codes are in place
     const realUpsert = db.client.from.bind(db.client);
     (db.client as unknown as { from: unknown }).from = (name: string) => {
       const table = realUpsert(name as never) as unknown as { upsert: (rows: Row[], opts?: object) => unknown };
@@ -863,10 +862,8 @@ describe("a cloud copy that changed while this tab was open", () => {
     expect(setStatus.mock.calls.at(-1)?.[0]).toBe("error");
     expect(db.table("debts").has(deleted.id)).toBe(true);
 
-    // LINE records a repayment and a debt payment after this tab loaded
     const lineRepaymentId = uuid(9_000_001);
     const lineDebtId = uuid(9_000_002);
-    // Complete rows, because the retry now reads the cloud copy through the real loader.
     const lineRows = stateToRows(
       {
         ...loaded,
@@ -1089,7 +1086,6 @@ describe("an unknown base is merged with the cloud rows, not written over them",
     };
   };
 
-  /** A tab whose first save failed before it reached the transactions table, so its base is unknown. */
   async function tabWithUnknownBase(loaded: AppState, firstEdit: AppState, downTable = "goals") {
     let down = true;
     const db = fakeSupabase({ networkDown: (table) => down && table === downTable });

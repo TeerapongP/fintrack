@@ -27,7 +27,6 @@ function debt(over: Partial<Debt> & Pick<Debt, "code" | "name" | "monthlyPayment
   };
 }
 
-/** Net salary 45,000, a rent budget, two long-term cars 5,908 x 44 (CAR-2 paid for someone else), a student loan and PayNext debts. */
 function scenario(opts: { flagged: boolean; carsShortTerm?: boolean }): AppState {
   const base = createNov2026State(new Date("2026-11-24T00:00:00Z"));
   const longTerm = !opts.carsShortTerm;
@@ -51,7 +50,6 @@ function scenario(opts: { flagged: boolean; carsShortTerm?: boolean }): AppState
 
 const payloadOf = (state: AppState) => JSON.stringify({ state: { state }, version: 1 });
 
-/** Starts the app on a stored state; the real clock is frozen to the same "now" as every other spec. */
 async function seed(page: Page, state: AppState, path: string) {
   await page.context().clock.setFixedTime(E2E_NOW);
   await page.addInitScript(
@@ -64,7 +62,6 @@ async function seed(page: Page, state: AppState, path: string) {
   await expect(page.getByTestId("month-label")).toBeVisible();
 }
 
-/** Swaps the stored state for another one and reloads (the init script only seeds an empty store). */
 async function replaceState(page: Page, state: AppState) {
   await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), ["fintrack:v1", payloadOf(state)] as const);
   await page.reload();
@@ -100,7 +97,6 @@ test("[M] debt form: new checkbox label and hint, tick, save, reopen stays ticke
   expect((await storedState(page)).debts.find((d: Debt) => d.code === "CAR-2").paidOnBehalf).toBe(true);
   expect((await storedState(page)).debts.find((d: Debt) => d.code === "CAR-1").paidOnBehalf).toBe(false);
 
-  // Reopen straight away and after a full reload: still ticked.
   await carCard(page, "CAR-2").getByRole("button", { name: "แก้ไขหนี้" }).click();
   await expect(modal.getByRole("checkbox", { name: LABEL })).toBeChecked();
   await modal.getByRole("button", { name: "ยกเลิก", exact: true }).click();
@@ -113,7 +109,6 @@ test("[M] debt form: new checkbox label and hint, tick, save, reopen stays ticke
   await noHorizontalOverflow(page);
   await modal.getByRole("button", { name: "ยกเลิก", exact: true }).click();
 
-  // The other car stays unticked; the add form defaults to unticked and shows the same label and hint.
   await carCard(page, "CAR-1").getByRole("button", { name: "แก้ไขหนี้" }).click();
   await expect(modal.getByRole("checkbox", { name: LABEL })).not.toBeChecked();
   await modal.getByRole("button", { name: "ยกเลิก", exact: true }).click();
@@ -125,7 +120,6 @@ test("[M] debt form: new checkbox label and hint, tick, save, reopen stays ticke
   await noHorizontalOverflow(page);
   await add.getByRole("button", { name: "ยกเลิก", exact: true }).click();
 
-  // The tick reaches the other pages through the same store: planner now has the column.
   await go(page, "Planner");
   await expect(page.getByRole("columnheader", { name: COLUMN })).toBeVisible();
 });
@@ -139,7 +133,6 @@ test("[M] planner shows the reimbursement column with 5,908 and hides it without
   const names = (await header.allTextContents()).map((t) => t.trim());
   const col = names.indexOf(COLUMN);
   expect(col, `columns: ${names.join(" | ")}`).toBeGreaterThan(0);
-  // Placed between total expense and remaining.
   expect(names[col - 1]).toBe("ค่าใช้จ่ายรวม");
   expect(names[col + 1]).toBe("เงินเหลือ");
   expect(names.filter((n) => n === COLUMN)).toHaveLength(1);
@@ -151,15 +144,12 @@ test("[M] planner shows the reimbursement column with 5,908 and hides it without
     await expect(rows.nth(i).locator("td").nth(col - 1), `reimbursement cell ${i}`).toHaveText(formatTHB(CAR, { symbol: false }));
     await expect(rows.nth(i).locator("td").nth(remainingCol - 1), `remaining cell ${i}`).toHaveText(formatTHB(forecast[i].remaining, { symbol: false }));
   }
-  // Remaining of the first month, worked out by hand: salary + reimbursement - rent - all debt installments.
   const burden = 2 * CAR + toSatang("698") + toSatang("1063") + toSatang("526.31");
   expect(forecast[0].remaining).toBe(NET_SALARY + CAR - toSatang("6000") - burden);
-  // The footnote explains the column.
   await expect(page.getByText("คอลัมน์ “เงินที่ได้รับโอนคืน” คือเงินที่สมมติว่าได้รับคืนเท่าค่างวดของหนี้ที่ติ๊ก “จ่ายแทนคนอื่น” และรวมอยู่ใน “เงินเหลือ” แล้ว")).toBeVisible();
   await shot(page, FLOW, "05-planner-with-column");
   await noHorizontalOverflow(page);
 
-  // A second seeded state without any flagged debt: no column, no footnote about it can mislead.
   await replaceState(page, scenario({ flagged: false }));
   await expect(page.locator("thead th").first()).toBeVisible();
   const plain = (await page.locator("thead th").allTextContents()).map((t) => t.trim());
@@ -191,7 +181,6 @@ test("[M] overview shows the caption only when a debt is flagged and keeps DTI o
   await expect(cashFlowCard.getByText(CAPTION, { exact: true })).toBeVisible();
   await expect(page.getByText(CAPTION, { exact: true })).toHaveCount(1);
 
-  // DTI is the own burden over the salary, not diluted by the reimbursement.
   const own = 1 * CAR + toSatang("698") + toSatang("1063") + toSatang("526.31");
   const dti = ((own / NET_SALARY) * 100).toFixed(1);
   expect(computeKpis(flagged, MONTH).dtiPct).toBe(Number(dti));
@@ -208,7 +197,6 @@ test("[M] overview shows the caption only when a debt is flagged and keeps DTI o
 });
 
 test("[M] simulator: closing the flagged car shows the note and no relief or gain", async ({ page }) => {
-  // The simulator only lists short-term debts, so the cars are short-term in this seed.
   const state = scenario({ flagged: true, carsShortTerm: true });
   await seed(page, state, "/simulator");
   await go(page, "Simulator");
@@ -220,10 +208,8 @@ test("[M] simulator: closing the flagged car shows the note and no relief or gai
   const item = (code: string) => page.locator("li").filter({ hasText: code }).filter({ has: page.getByRole("checkbox", { name: "ปิด" }) });
   await expect(item("CAR-1")).toHaveCount(1);
   await expect(item("CAR-2")).toHaveCount(1);
-  // Nothing closed yet: no note.
   await expect(page.getByText(SIM_NOTE, { exact: true })).toHaveCount(0);
 
-  // Close only the flagged car.
   await item("CAR-2").getByRole("checkbox", { name: "ปิด" }).check();
   await expect(page.getByText(SIM_NOTE, { exact: true })).toBeVisible();
   await expect(valueRow(page, "จำนวนรายการที่ปิดได้")).toContainText("1 รายการ");
@@ -233,7 +219,6 @@ test("[M] simulator: closing the flagged car shows the note and no relief or gai
   await expect(closed).toContainText(`${formatTHB(CAR * 44)} · ลด ${formatTHB(0)}/เดือน`);
   await expect(valueRow(page, "ส่วนลดที่ยืนยันแล้ว")).toContainText("ไม่มี");
 
-  // Savings: projection equals the baseline (gain 0), and equals what the domain says.
   const expected = runSimulation(state, {
     strategy: "custom", lumpSumSatang: toSatang("400000"), extraMonthlySatang: 0, reserveSatang: 0,
     candidateIds: state.debts.filter((d) => d.shortTerm).map((d) => d.id), customIds: [state.debts[1].id], discounts: {}, currentMonth: MONTH,
@@ -245,14 +230,12 @@ test("[M] simulator: closing the flagged car shows the note and no relief or gai
   await shot(page, FLOW, "10-simulator-flagged-closed");
   await noHorizontalOverflow(page);
 
-  // Closing the own car as well: relief counts only the own car, the note stays because a flagged debt is still in the result.
   await item("CAR-1").getByRole("checkbox", { name: "ปิด" }).check();
   await expect(valueRow(page, "จำนวนรายการที่ปิดได้")).toContainText("2 รายการ");
   await expect(valueRow(page, "ค่างวดที่ลดลงต่อเดือน")).toContainText(formatTHB(CAR));
   await expect(page.getByText(SIM_NOTE, { exact: true })).toBeVisible();
   await shot(page, FLOW, "11-simulator-mixed");
 
-  // Own car only: the note disappears and the full relief shows.
   await item("CAR-2").getByRole("checkbox", { name: "ปิด" }).uncheck();
   await expect(valueRow(page, "จำนวนรายการที่ปิดได้")).toContainText("1 รายการ");
   await expect(page.getByText(SIM_NOTE, { exact: true })).toHaveCount(0);
@@ -264,7 +247,6 @@ test("[M] simulator: closing the flagged car shows the note and no relief or gai
 test("[M] simulator does not offer a long-term flagged car and the cash flow strategy skips a flagged short-term car", async ({ page }) => {
   await seed(page, scenario({ flagged: true }), "/simulator");
   await go(page, "Simulator");
-  // Long-term cars (and the student loan) are not simulator candidates by design.
   await expect(page.locator("li").filter({ hasText: "CAR-2" })).toHaveCount(0);
   await expect(page.getByText(SIM_NOTE, { exact: true })).toHaveCount(0);
   await noHorizontalOverflow(page);
@@ -273,7 +255,6 @@ test("[M] simulator does not offer a long-term flagged car and the cash flow str
   await expect(page.getByLabel("กลยุทธ์")).toHaveValue("cashflow");
   await page.getByLabel("เงินก้อนที่มีสำหรับปิดหนี้ (บาท)").fill("400000");
   await page.getByLabel("เงินสำรองขั้นต่ำที่ต้องรักษา (บาท)").fill("0");
-  // Cash flow maximises own relief: it closes the own car, never the flagged one.
   await expect(page.locator("li").filter({ hasText: "รถยนต์ให้พ่อ" }).filter({ hasText: "ลด " })).toHaveCount(0);
   await expect(page.locator("li").filter({ hasText: "รถยนต์ของฉัน" }).filter({ hasText: "ลด " })).toHaveCount(1);
   await expect(page.getByText(SIM_NOTE, { exact: true })).toHaveCount(0);

@@ -12,7 +12,6 @@ export const UNCATEGORIZED_LABEL = "ยังไม่ระบุหมวด�
 
 type Accent = "indigo" | "emerald" | "amber" | "rose" | "sky" | "violet" | "teal" | "orange";
 
-/** Full class names so Tailwind can see them. */
 const ACCENT: Record<Accent, { bar: string; tile: string }> = {
   indigo: { bar: "bg-indigo-500", tile: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400" },
   emerald: { bar: "bg-emerald-500", tile: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
@@ -31,7 +30,6 @@ const FALLBACK_ACCENTS: Accent[] = ["sky", "violet", "teal", "orange"];
 
 interface Style { accent: Accent; icon: LucideIcon }
 
-/** Known providers keep a fixed colour; anything else takes a fallback by order. */
 function styleFor(key: string, uncategorized: boolean, fallbackIndex: number): Style {
   if (uncategorized) return { accent: "amber", icon: CircleHelp };
   if (key.includes("paynext")) return { accent: "indigo", icon: CreditCard };
@@ -51,27 +49,17 @@ export interface DebtGroupRow {
   items: DebtItemRow[];
   balance: number;
   monthly: number;
-  /** Share of total outstanding debt, 0-100. */
   share: number;
-  /** Repayment progress of the group's active debts, 0-100, weighted by monthly amount. */
   progress: number;
 }
 export interface DebtOverview {
   totalBalance: number; totalMonthly: number; activeCount: number; groups: DebtGroupRow[];
-  /** Outstanding balance and monthly installments per term (long = car, student loan and other non-short-term debts). */
   byTerm: Record<DebtTerm, { balance: number; monthly: number; count: number }>;
-  /** Active debts that are the user's own burden (not paid on behalf of someone else). DTI uses `mine.monthly`. */
   mine: DebtAggregate;
-  /** Active debts the user pays for someone who transfers the money back. Included in the totals above, not in DTI. */
   onBehalf: DebtAggregate;
 }
 export interface DebtAggregate { balance: number; monthly: number; count: number }
 
-/**
- * Amount-weighted repayment progress (0-100) of a group's active debts, using the same counts as `summarizeDebt`:
- * done = totalInstallments - remainingInstallments, so a single-debt group equals `progressPct` before rounding.
- * A debt without a known total uses its remaining count at load time as the total (as `summarizeDebt` does).
- */
 function groupProgress(items: DebtItemRow[]): number {
   let done = 0; let total = 0;
   for (const i of items) {
@@ -81,7 +69,6 @@ function groupProgress(items: DebtItemRow[]): number {
   return total > 0 ? Math.min(100, Math.max(0, (done / total) * 100)) : 0;
 }
 
-/** Active debts (balance > 0) grouped by provider. Everything is derived from the debts and payments passed in. */
 export function buildDebtOverview(state: Pick<AppState, "debts" | "payments">): DebtOverview {
   const byKey = new Map<string, { term: DebtTerm; label: string; uncategorized: boolean; items: DebtItemRow[] }>();
   for (const debt of state.debts) {

@@ -69,7 +69,6 @@ describe("event scheduling", () => {
         if (n === 1) throw new Error("boom");
         seen.push(n);
       } catch {
-        /* handled by the caller, like the webhook does */
       }
     });
     expect(seen.sort()).toEqual([2, 3]);

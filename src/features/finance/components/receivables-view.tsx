@@ -54,12 +54,10 @@ export function ReceivablesView() {
     if (amount === null || amount <= 0) e.amount = "จำนวนเงินไม่ถูกต้อง";
     if (editLentInvalid || !editForm.lentOn) e.lentOn = "กรอกวันที่ให้ยืมให้ถูกต้อง (ไม่เกินวันนี้)";
     if (editDueInvalid) e.dueDate = "วันที่กำหนดคืนไม่ถูกต้อง";
-    // The domain re-checks everything; run it here so each message lands on its own field instead of a toast.
     if (!Object.keys(e).length) {
       const res = updateReceivable(state, editing.id, { description: editForm.description, principalSatang: amount!, lentOn: editForm.lentOn, dueDate: editForm.dueDate || null });
       if (!res.ok) {
         if (res.field === "general") {
-          // e.g. the receivable was removed elsewhere: the store call shows the same message as a toast.
           store.updateReceivable(editing.id, { description: editForm.description });
           setEditing(null);
           return;

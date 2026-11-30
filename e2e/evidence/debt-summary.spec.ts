@@ -20,7 +20,6 @@ function debt(over: Partial<Debt> & Pick<Debt, "code" | "name" | "monthlyPayment
   };
 }
 
-/** The owner's scenario: two long-term cars (one paid for someone else), a student loan, three blank-provider PayNext debts, an explicit PayNext debt and SPayLater. */
 function scenario(): AppState {
   const base = createNov2026State(new Date("2026-11-24T00:00:00Z"));
   const debts = [
@@ -47,7 +46,6 @@ const TOTAL_MONTHLY = SHORT_MONTHLY + LONG_MONTHLY;
 const OWN_MONTHLY = TOTAL_MONTHLY - toSatang("5908");
 const OWN_DTI = ((OWN_MONTHLY / NET_SALARY) * 100).toFixed(1);
 
-/** Starts the app on a stored state; the real clock is frozen to the same "now" as every other spec. */
 async function seed(page: Page, state: AppState, path: string) {
   await page.context().clock.setFixedTime(E2E_NOW);
   const payload = JSON.stringify({ state: { state }, version: 1 });
@@ -75,19 +73,16 @@ test("[M] debts summary card, chips, on-behalf row and merged PayNext group", as
   const summary = summaryOf(page);
   await expect(summary).toBeVisible();
 
-  // Headline numbers.
   await expect(summary).toContainText("หนี้คงเหลือทั้งหมด");
   await expect(summary).toContainText(formatTHB(TOTAL_BALANCE));
   await expect(summary).toContainText("ค่างวดรวมต่อเดือน");
   await expect(summary).toContainText(formatTHB(TOTAL_MONTHLY));
   await expect(summary).toContainText("8 รายการ");
-  // DTI counts the user's own monthly only (income 45,000), and the hint says the on-behalf debt is left out.
   await expect(summary).toContainText("หนี้ต่อรายได้ (DTI)");
   await expect(summary).toContainText(`${OWN_DTI}%`);
   await expect(summary).not.toContainText(`${((TOTAL_MONTHLY / NET_SALARY) * 100).toFixed(1)}%`);
   await expect(summary).toContainText("ค่างวดรวม ÷ รายได้เดือนนี้ (ไม่รวมที่จ่ายแทน)");
 
-  // Short/long-term chips.
   await expect(summary).toContainText("หนี้ระยะสั้น");
   await expect(summary).toContainText(`5 รายการ · ${formatTHB(SHORT_MONTHLY)}/เดือน`);
   await expect(summary).toContainText(formatTHB(PN_BALANCE + SPL_BALANCE));
@@ -95,7 +90,6 @@ test("[M] debts summary card, chips, on-behalf row and merged PayNext group", as
   await expect(summary).toContainText(`3 รายการ · ${formatTHB(LONG_MONTHLY)}/เดือน`);
   await expect(summary).toContainText(formatTHB(2 * CAR_BALANCE + STU_BALANCE));
 
-  // On-behalf row with its note.
   const onBehalf = summary.locator("div.rounded-lg").filter({ hasText: "จ่ายแทนคนอื่น" });
   await expect(onBehalf).toHaveCount(1);
   await expect(onBehalf).toContainText("ไม่นับใน DTI");
@@ -104,7 +98,6 @@ test("[M] debts summary card, chips, on-behalf row and merged PayNext group", as
   await shot(page, FLOW, "01-summary-card");
   await noHorizontalOverflow(page);
 
-  // Merged PayNext: one card with 4 debts incl. the three blank-provider ones; no uncategorized group.
   await expect(summary).not.toContainText("ยังไม่ระบุหมวดหมู่");
   await expect(summary.getByRole("button", { name: /^PayNext/ })).toHaveCount(1);
   const paynext = groupButton(page, "PayNext");
@@ -118,7 +111,6 @@ test("[M] debts summary card, chips, on-behalf row and merged PayNext group", as
   await expect(panel.locator("li")).toHaveCount(4);
   await expect(panel).not.toContainText("จ่ายแทน");
 
-  // The flagged car carries the badge; the other car does not.
   const cars = groupButton(page, "สินเชื่อรถยนต์");
   await expect(cars).toContainText("2 รายการที่ผ่อนอยู่");
   await cars.click();
@@ -129,7 +121,6 @@ test("[M] debts summary card, chips, on-behalf row and merged PayNext group", as
   await shot(page, FLOW, "02-paynext-and-cars-expanded");
   await noHorizontalOverflow(page);
 
-  // Section headings split the groups by term.
   await expect(summary.getByRole("heading", { name: "หนี้ระยะสั้น" })).toBeVisible();
   await expect(summary.getByRole("heading", { name: "หนี้ระยะยาว (รถ, กยศ. ฯลฯ)" })).toBeVisible();
   await expect(groupButton(page, "กยศ.")).toContainText("1 รายการที่ผ่อนอยู่");
@@ -163,7 +154,6 @@ test("[M] debt modal: the on-behalf checkbox saves and stays checked when reopen
   const flaggedDti = (((TOTAL_MONTHLY - toSatang("5908")) / NET_SALARY) * 100).toFixed(1);
   await expect(summaryOf(page)).toContainText(`${flaggedDti}%`);
 
-  // Reopen after a full reload: still checked; untick and save: back to unflagged.
   await page.reload();
   await expect(page.getByTestId("month-label")).toBeVisible();
   await carCard.getByRole("button", { name: "แก้ไขหนี้" }).click();
@@ -175,7 +165,6 @@ test("[M] debt modal: the on-behalf checkbox saves and stays checked when reopen
   expect((await storedState(page)).debts.find((d: Debt) => d.code === "CAR-1").paidOnBehalf).toBe(false);
   await expect(summaryOf(page)).not.toContainText("จ่ายแทนคนอื่น");
 
-  // A debt added through the form defaults to unchecked.
   await page.getByRole("button", { name: "เพิ่มหนี้", exact: true }).click();
   const add = page.getByRole("dialog", { name: "เพิ่มหนี้" });
   await expect(add.getByRole("checkbox", { name: "จ่ายแทนคนอื่น (มีคนโอนคืนให้เต็มจำนวน)" })).not.toBeChecked();
@@ -191,7 +180,6 @@ test("[M] overview DTI excludes the flagged debt and equals the Debts card", asy
 
   const kpi = page.getByText("Debt-to-Income", { exact: true }).locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]');
   await expect(kpi).toContainText(`${OWN_DTI}%`);
-  // The debt burden KPI (cash out) still includes the flagged car.
   const burden = page.getByText("ภาระผ่อนหนี้เดือนนี้", { exact: true }).locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]');
   await expect(burden).toContainText(formatTHB(TOTAL_MONTHLY));
   const debtTotal = page.getByText("หนี้คงเหลือทั้งหมด", { exact: true }).locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]');
@@ -199,13 +187,11 @@ test("[M] overview DTI excludes the flagged debt and equals the Debts card", asy
   await shot(page, FLOW, "05-overview-dti-kpi");
   await noHorizontalOverflow(page);
 
-  // The same figure on the Debts card.
   await go(page, "Debts");
   await expect(summaryOf(page)).toContainText(`${OWN_DTI}%`);
 });
 
 test("[M] a LINE-created transaction shows in the list and TrueWallet is in the payment-method dropdown", async ({ page }) => {
-  // Created by the real domain function the webhook uses, not hand-written.
   const state = scenario();
   const reply = applyLineCommand(state, parseLineMessage("ใช้ เมื่อวาน เซเว่น 109 ซื้อน้ำ"), "2026-11-24T10:00");
   expect(reply.ok).toBe(true);

@@ -38,7 +38,6 @@ function browser(initial: Record<string, string> = {}) {
   return { files, deps };
 }
 
-/** `cloud` is what the account holds, `loaded` is the part the tab loaded. */
 async function openTab(cloud: AppState, loaded: AppState, options: Parameters<typeof fakeSupabase>[0] = {}, local?: AppState) {
   const db = fakeSupabase(options);
   await saveState(db.client, USER, null, cloud);
@@ -191,7 +190,6 @@ describe("deleting a parent that has children created elsewhere", () => {
 
     expect(db.table("debts").has(debt.id)).toBe(true);
     expect(db.table("debt_payments").has(uuid(7001))).toBe(true);
-    // A held parent keeps the payments this tab knew about too; deleting them would leave the debt with a changed balance.
     expect(db.table("debt_payments").has(ownPayment.id)).toBe(true);
     expect(db.table("user_settings").get(USER)?.min_reserve_satang).toBe(4242);
     expect(store.getState().syncStatus).toBe("error");

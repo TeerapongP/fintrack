@@ -5,10 +5,6 @@ import { createNov2026State } from "./fixtures/nov-2026";
 import { fakeAdmin } from "./helpers/fake-admin";
 import { fakeSupabase } from "./helpers/fake-supabase";
 
-/**
- * Black-box tests: signed LINE webhook bodies go through the real route handler, the real loadState/saveState and the
- * real command parser; only the database (in-memory fakes) and LINE's reply endpoint (fetch) are replaced.
- */
 const holder = vi.hoisted(() => ({ client: null as unknown }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => holder.client }));
 
@@ -27,7 +23,6 @@ const lineBody = (messageId: string, text: string, lineUser = LINE_USER) =>
 const request = (body: string, signature: string | null = sign(body)) =>
   new Request("http://localhost/api/line/webhook", { method: "POST", headers: signature ? { "x-line-signature": signature } : {}, body });
 
-/** Recording builder for user_settings: the webhook reads it by line_user_id and links it (admin), loadState/saveState use the domain fake. */
 function compositeClient(domain: ReturnType<typeof fakeSupabase>, admin: ReturnType<typeof fakeAdmin>) {
   const TERMINAL = new Set(["maybeSingle", "range", "then", "single"]);
   const settingsBuilder = () => {
@@ -61,12 +56,10 @@ interface Env {
   domain: ReturnType<typeof fakeSupabase>;
   admin: ReturnType<typeof fakeAdmin>;
   fetchMock: ReturnType<typeof vi.fn>;
-  /** Sends a text as a new LINE message (or a given id) and returns the HTTP status and the reply text sent to LINE (null: none). */
   say: (text: string, messageId?: string) => Promise<{ status: number; reply: string | null }>;
   receivables: () => Record<string, unknown>[];
   repayments: (activeOnly?: boolean) => Record<string, unknown>[];
   payments: () => Record<string, unknown>[];
-  /** Every reply sent so far. */
   replies: () => string[];
 }
 
@@ -89,7 +82,6 @@ async function setup(options: { linked?: boolean } = {}): Promise<Env> {
   let counter = 0;
   const say: Env["say"] = async (text, messageId) => {
     tick += 1;
-    // Each message arrives a minute later, so lumps added one after the other differ in createdAt like they do in real life.
     vi.setSystemTime(new Date(START + tick * 60_000));
     const before = fetchMock.mock.calls.length;
     counter += 1;
@@ -241,7 +233,6 @@ describe("(b) delete with confirmation across several lumps", () => {
     expect(env.repayments().map((r) => r.receivable_id)).toEqual([lump1.id]);
     expect(amounts(env)).toEqual([50000]);
     expect(env.repayments().some((r) => r.receivable_id === lump2.id)).toBe(false);
-    // The survivor is lump #1 and no longer needs a selector.
     expect((await env.say("เปา จ่ายหนี้ 10")).reply).toContain("บันทึกแล้ว");
   });
 });
@@ -311,7 +302,6 @@ describe("(d) redelivery of the same LINE message id", () => {
     await env.say("ให้ยืม เปา 3000 ใหม่");
     await env.say("ยืนยันลบลูกหนี้ เปา #1 6500");
     expect(principals(env)).toEqual([300000]);
-    // The user repeats the same text: #1 is now the 3000 lump, the 6500 principal no longer matches.
     const res = await env.say("ยืนยันลบลูกหนี้ เปา #1 6500");
     expect(res.reply).not.toContain("ลบลูกหนี้แล้ว");
     expect(principals(env)).toEqual([300000]);
@@ -475,7 +465,6 @@ describe("(i) amount and name edge cases through the webhook", () => {
     const env = await setup();
     const big = await env.say("ให้ยืม เปา 999999999999.99");
     const bigger = await env.say("ให้ยืม บอย 9999999999999999.99");
-    // Whatever the cap is, a refusal must not write and an acceptance must store the exact figure.
     if (big.reply?.includes("เพิ่มลูกหนี้แล้ว")) expect(principals(env)[0]).toBe(99999999999999);
     expect(bigger.reply).toBeTruthy();
     expect(bigger.reply).not.toContain("เพิ่มลูกหนี้แล้ว");
@@ -486,7 +475,6 @@ describe("(i) amount and name edge cases through the webhook", () => {
     const env = await setup();
     await env.say("ให้ยืม Pao 500");
     const second = await env.say("ให้ยืม  pao   300");
-    // Merge behaviour: only one lump is unpaid, so the same debtor's second add raises it instead of creating lump 2.
     expect(second.reply).toContain("เพิ่มยอดให้ยืม");
     expect(second.reply).not.toContain("ก้อนที่ 2");
     expect(env.receivables()).toHaveLength(1);
@@ -494,7 +482,6 @@ describe("(i) amount and name edge cases through the webhook", () => {
     const third = await env.say("ให้ยืม PAO 20");
     expect(third.reply).toContain("เพิ่มยอดให้ยืม");
     expect(principals(env)).toEqual([82000]);
-    // "ใหม่" still separates a lump of the same debtor, whatever the case.
     const separate = await env.say("ให้ยืม pAo 10 ใหม่");
     expect(separate.reply).toContain("ก้อนที่ 2");
     expect(principals(env)).toEqual([82000, 1000]);

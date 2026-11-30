@@ -21,7 +21,6 @@ interface ParsedInput {
 
 let lastRun: { state: AppState; currentMonth: string; inputKey: string; result: SimResult } | null = null;
 
-/** Single-entry cache so re-renders that change nothing numeric never redo the knapsack search. */
 function cachedSimulation(state: AppState, currentMonth: string, inputKey: string): SimResult {
   if (lastRun && lastRun.state === state && lastRun.currentMonth === currentMonth && lastRun.inputKey === inputKey) return lastRun.result;
   const p = JSON.parse(inputKey) as ParsedInput;

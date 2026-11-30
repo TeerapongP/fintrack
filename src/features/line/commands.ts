@@ -29,7 +29,6 @@ const UNKNOWN_HELP =
 
 export function parseLineMessage(raw: string): LineCommand {
   const text = raw.trim().replace(/\s+/g, " ");
-  // Receivable management keywords come first: "ให้ยืม 500" must not fall through to the implicit "<ชื่อ> <ยอด>" repayment.
   const managed = parseRemoveReceivable(text) ?? parseAddReceivable(text);
   if (managed) return managed;
   const logged = parseLogCommand(text);
@@ -37,11 +36,9 @@ export function parseLineMessage(raw: string): LineCommand {
   const code = text.match(new RegExp(`^(จ่าย|ปิด)\\s+(${CODE})$`));
   if (code) return { kind: code[1] === "จ่าย" ? "pay_installment" : "pay_off", code: code[2].toUpperCase() };
 
-  // "จ่าย PN-001 PN-002 PN-003"
   const codes = text.match(new RegExp(`^จ่าย(?:หนี้)?\\s+(${CODE}(?:\\s+${CODE})+)$`));
   if (codes) return { kind: "pay_installments", codes: codes[1].split(" ").map((c) => c.toUpperCase()) };
 
-  // "จ่าย paynext 4543.62" / "จ่ายหนี้ SPayLater 1,200 บาท"
   const provider = text.match(new RegExp(`^จ่าย(?:หนี้)?\\s+(\\S+)\\s+${AMOUNT}\\s*(?:บาท|฿)?$`));
   if (provider) {
     if (new RegExp(`^${CODE}$`).test(provider[1])) {
@@ -49,14 +46,11 @@ export function parseLineMessage(raw: string): LineCommand {
     }
     const amount = parseBahtInput(provider[2]);
     if (amount !== null && amount > 0) {
-      // the first token may be a debtor's name instead of a provider; applyLineCommand decides with the state
       const repaymentFallback = parseRepaymentTokens(text) ?? undefined;
       return { kind: "pay_provider_total", provider: provider[1], amountSatang: amount, ...(repaymentFallback ? { repaymentFallback } : {}) };
     }
   }
 
-  // "เปา 1000 เดือนก่อน" / "เปา จ่าย 1000 พ.ย." / "เปา จ่ายหนี้ 150"
-  // "เปา #2 จ่ายหนี้ 150": `#n` picks one of several receivables of the same name
   const hashToken = text.split(" ").filter((t) => t.startsWith("#"));
   if (hashToken.length === 1) {
     const withoutSelector = parseRepaymentTokens(text.split(" ").filter((t) => t !== hashToken[0]).join(" "));
@@ -69,7 +63,6 @@ export function parseLineMessage(raw: string): LineCommand {
   const intent = parseRepaymentTokens(text);
   if (intent) return { kind: "receivable_repayment", ...intent };
 
-  // compact "เปาจ่าย150"
   const repay = text.match(new RegExp(`^(.+?)\\s*${REPAY_VERBS}\\s*${AMOUNT}\\s*(?:บาท|฿)?$`));
   if (repay) {
     const amount = parseBahtInput(repay[2]);
@@ -84,7 +77,6 @@ export interface LineReply {
   state: AppState;
   reply: string;
   createdId?: string;
-  /** Every created row id, in creation order. `createdId` is the first one. */
   createdIds?: string[];
   createdTable?: "debt_payments" | "receivable_repayments" | "transactions";
 }
@@ -111,7 +103,6 @@ export function applyLineCommand(state: AppState, cmd: LineCommand, now: string)
       return removeReceivableByLine(state, cmd.person, cmd.confirmed, cmd.lump, cmd.principalSatang);
     case "receivable_repayment": {
       const repay = (target: Receivable): LineReply => {
-        // A person with several receivables is always named with the lump the money went to.
         const lumps = lumpsNamed(state, target.person);
         const label = lumps.length > 1 ? `${target.person} #${lumps.find((l) => l.receivable.id === target.id)!.n}` : target.person;
         const left = outstanding(target, state.receivableRepayments);
@@ -137,7 +128,6 @@ export function applyLineCommand(state: AppState, cmd: LineCommand, now: string)
         };
       };
       if (cmd.lump !== undefined) {
-        // `#n` selects among every receivable of this exact name (repaid ones included); it never falls back to a prefix match.
         const named = lumpsNamed(state, cmd.person);
         if (named.length === 0) {
           const open = state.receivables.filter((r) => outstanding(r, state.receivableRepayments) > 0);
@@ -152,7 +142,6 @@ export function applyLineCommand(state: AppState, cmd: LineCommand, now: string)
         return repay(chosen.receivable);
       }
       const { open, matches } = openReceivablesNamed(state, cmd.person);
-      // "อาหาร 65" / "เซเว่น 109": a known category word with no open receivable of that name is an expense, not a repayment.
       if (cmd.implicit && !cmd.month && matches.length === 0 && !cmd.person.includes(" ") && findLogCategory(state, cmd.person, "expense")) {
         return applyLogTransaction(state, { kind: "log_transaction", txType: "expense", word: cmd.person, amountSatang: cmd.amountSatang, note: "", yesterday: false }, now);
       }
@@ -167,7 +156,6 @@ export function applyLineCommand(state: AppState, cmd: LineCommand, now: string)
         return fail(`ชื่อ "${cmd.person}" ตรงกับหลายคน (${matches.map((m) => m.person).join(", ")}) พิมพ์ชื่อให้ชัดขึ้น`);
       }
       if (matches.length > 1) {
-        // Two unpaid lumps of one person: never guess which one the money belongs to.
         const lumps = lumpsNamed(state, matches[0].person).filter((l) => matches.some((m) => m.id === l.receivable.id));
         return fail(`"${matches[0].person}" ค้างหลายก้อน ยังไม่บันทึกให้ เลือกก้อน\n${lumpChoices(state, lumps)}\nพิมพ์เช่น: ${matches[0].person} #${lumps[0].n} จ่ายหนี้ ${formatTHB(cmd.amountSatang, { symbol: false }).replace(/\.00$/, "")}`);
       }

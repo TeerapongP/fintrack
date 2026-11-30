@@ -10,7 +10,6 @@ export interface RepaymentIntent {
   person: string;
   amountSatang: Satang;
   month?: MonthSpec;
-  /** Set only when the message had no repayment verb. */
   implicit?: true;
 }
 
@@ -30,7 +29,6 @@ function monthNameToNumber(token: string): number | null {
   return short >= 0 ? short + 1 : null;
 }
 
-/** Parses "<person> [verb] <amount> [month]" with the amount, verb and month token in any order. */
 export function parseRepaymentTokens(text: string): RepaymentIntent | null {
   const tokens = text.split(" ").filter(Boolean);
   const person: string[] = [];
@@ -70,10 +68,8 @@ export function parseRepaymentTokens(text: string): RepaymentIntent | null {
   };
 }
 
-/** `bare` is true only when a bare month name or number resolved to a month other than the current one. */
 export type ResolvedMonth = { ok: true; month: MonthKey; bare: boolean } | { ok: false; error: string };
 
-/** A bare month name or number means the most recent such month that is not in the future. */
 export function resolveRepaymentMonth(spec: MonthSpec | undefined, currentMonth: MonthKey): ResolvedMonth {
   if (!spec || (spec.kind === "offset" && spec.back === 0)) return { ok: true, month: currentMonth, bare: false };
   if (spec.kind === "offset") return { ok: true, month: addMonths(currentMonth, -1), bare: false };

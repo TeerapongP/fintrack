@@ -403,7 +403,6 @@ describe("several receivables of one name", () => {
       at("d", "not a date"),
     ]);
     const list = run(state, "ยืนยันลบลูกหนี้ เปา").reply;
-    // 17:00+07:00 == 10:00Z == b's instant, so a1 ties with b and the lower-cased id decides; A2 (09:00Z) is first.
     const order = [...list.matchAll(/^- เปา #(\d)/gm)].map((m) => m[1]);
     expect(order).toEqual(["1", "2", "3", "4", "5"]);
     const confirm = (n: number) => run(state, `ยืนยันลบลูกหนี้ เปา #${n} 100`).state.receivables.map((r) => r.id);

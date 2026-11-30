@@ -38,7 +38,6 @@ describe("two sequential ให้ยืม messages", () => {
       ...createNov2026State(NOW),
       receivables: [{ id: "r1", person: "เปา", description: "", principalSatang: toSatang("500"), lentOn: "2026-11-01", dueDate: null, createdAt: "2026-11-01T00:00:00Z" }],
     };
-    // A tiny database: each request reads the current state and the save replaces it.
     holder.loadState.mockReset().mockImplementation(async () => structuredClone(cloud));
     holder.saveState.mockReset().mockImplementation(async (_c: unknown, _u: unknown, _before: unknown, after: AppState) => { cloud = after; });
     holder.admin = fakeAdmin({ user_settings: [{ user_id: "user-1", line_user_id: "line-user" }] }).client;

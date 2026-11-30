@@ -11,15 +11,11 @@ export interface SimInput {
   lumpSumSatang: Satang;
   extraMonthlySatang: Satang;
   reserveSatang: Satang;
-  /** Debts the simulator may close. */
   candidateIds: string[];
-  /** For the "custom" strategy. */
   customIds: string[];
-  /** Early-payoff discounts the user has CONFIRMED with the lender. */
   discounts: Record<string, Satang>;
   currentMonth: MonthKey;
   horizonMonths?: number;
-  /** Cap on cash flow search nodes; defaults to DEFAULT_NODE_BUDGET. */
   nodeBudget?: number;
 }
 
@@ -28,14 +24,11 @@ export interface SimItem {
   balanceSatang: Satang;
   discountSatang: Satang;
   costSatang: Satang;
-  /** Installment that disappears from next month's burden. 0 for debts paid on behalf of someone else (the owner's real relief is nil: it is reimbursed). */
   reliefSatang: Satang;
 }
 
-/** Branch-and-bound gives up after this many nodes and returns the best set found so far. */
 export const DEFAULT_NODE_BUDGET = 200_000;
 
-/** The strategies the simulator offers, with the one-line hint shown under the picker. */
 export const STRATEGIES: { id: Strategy; label: string; hint: string }[] = [
   { id: "snowball", label: "Debt Snowball", hint: "ปิดยอดน้อยก่อน" },
   { id: "avalanche", label: "Debt Avalanche", hint: "ปิดดอกเบี้ยสูงก่อน (ต้องกรอก APR)" },
@@ -50,9 +43,7 @@ export const STRATEGIES: { id: Strategy; label: string; hint: string }[] = [
 export interface SimResult {
   strategy: Strategy;
   error: string | null;
-  /** Inputs that were rejected (e.g. a discount that equals or exceeds the balance). Those debts are left out. */
   errors: string[];
-  /** True when the cash flow search hit its node cap, so the chosen set may not be the optimum. */
   approximate: boolean;
   warnings: string[];
   budgetSatang: Satang;
@@ -65,13 +56,11 @@ export interface SimResult {
   baselineDebtFreeMonth: MonthKey | null;
   projectedSavingsSatang: Satang;
   baselineSavingsSatang: Satang;
-  /** Only the discounts the user confirmed. null = no confirmed data → never assume savings. */
   interestSavedSatang: Satang | null;
   rows: ForecastRow[];
   baselineRows: ForecastRow[];
 }
 
-/** A discount must leave something to pay: discount >= balance would make the debt free to close. */
 function toItem(
   state: AppState,
   debt: Debt,
@@ -94,7 +83,7 @@ function greedyByOrder(sorted: SimItem[], budget: Satang): SimItem[] {
   const picked: SimItem[] = [];
   let left = budget;
   for (const it of sorted) {
-    if (it.costSatang > left) break; // strategy order is strict: stop at the first debt that no longer fits
+    if (it.costSatang > left) break;
     picked.push(it);
     left -= it.costSatang;
   }
@@ -102,7 +91,6 @@ function greedyByOrder(sorted: SimItem[], budget: Satang): SimItem[] {
 }
 
 interface Score { relief: number; cost: number; n: number }
-/** More relief wins, then lower cost, then more debts closed. */
 const better = (a: Score, b: Score): boolean =>
   a.relief !== b.relief ? a.relief > b.relief : a.cost !== b.cost ? a.cost < b.cost : a.n > b.n;
 
@@ -111,7 +99,6 @@ export interface CashFlowSolution { items: SimItem[]; approximate: boolean }
 const EXHAUSTIVE_MAX = 20;
 let lastExhaustive: { key: string; picked: number[] } | null = null;
 
-/** Depth-first over every subset that fits the budget. Independent of the branch-and-bound bound logic. */
 function exhaustiveCashFlow(usable: SimItem[], budget: Satang): SimItem[] {
   const key = `${budget}|${usable.map((u) => `${u.costSatang}:${u.reliefSatang}`).join(",")}`;
   if (lastExhaustive?.key === key) return lastExhaustive.picked.map((i) => usable[i]);
@@ -136,7 +123,6 @@ function exhaustiveCashFlow(usable: SimItem[], budget: Satang): SimItem[] {
   return bestPick.map((i) => usable[i]);
 }
 
-/** Maximise monthly relief within the budget. Exhaustive for up to 20 items, exact branch-and-bound otherwise. */
 export function solveCashFlow(items: SimItem[], budget: Satang, nodeBudget = DEFAULT_NODE_BUDGET): CashFlowSolution {
   const usable = items.filter((i) => i.costSatang > 0 && i.costSatang <= budget);
   if (usable.length <= EXHAUSTIVE_MAX) return { items: exhaustiveCashFlow(usable, budget), approximate: false };
@@ -147,18 +133,15 @@ export function optimizeCashFlow(items: SimItem[], budget: Satang): SimItem[] {
   return solveCashFlow(items, budget).items;
 }
 
-/** floor(a * b / c) without float error, for integer a, b >= 0 and c > 0. */
 function mulDivFloor(a: number, b: number, c: number): number {
   return Number((BigInt(a) * BigInt(b)) / BigInt(c));
 }
 
-/** Best relief per cost first, compared by integer cross-multiplication (no division, no float). */
 function byDensityDesc(a: SimItem, b: SimItem): number {
   const diff = BigInt(b.reliefSatang) * BigInt(a.costSatang) - BigInt(a.reliefSatang) * BigInt(b.costSatang);
   return diff > BigInt(0) ? 1 : diff < BigInt(0) ? -1 : 0;
 }
 
-/** Exact 0/1 knapsack in satang: depth-first with a fractional relief upper bound and a node cap. */
 export function solveBranchAndBound(usable: SimItem[], budget: Satang, nodeBudget = DEFAULT_NODE_BUDGET): CashFlowSolution {
   const items = [...usable].sort(byDensityDesc);
   let best = { relief: 0, cost: 0, n: 0 };
@@ -239,7 +222,6 @@ export function selectDebts(state: AppState, input: SimInput, budget: Satang): S
       return done(greedyByOrder(sorted, budget));
     }
     case "cashflow": {
-      // Debts paid on behalf are reimbursed, so closing one relieves the owner of nothing: never pick them as "best relief".
       const solved = solveCashFlow(candidates.filter((c) => !c.debt.paidOnBehalf), budget, input.nodeBudget);
       return done(solved.items, solved.approximate);
     }
@@ -248,13 +230,11 @@ export function selectDebts(state: AppState, input: SimInput, budget: Satang): S
   }
 }
 
-/** Larger monthlyPayment / balance first, by integer cross-multiplication. */
 function byPaymentShareDesc(paymentA: number, balanceA: number, paymentB: number, balanceB: number): number {
   const diff = BigInt(paymentB) * BigInt(balanceA) - BigInt(paymentA) * BigInt(balanceB);
   return diff > BigInt(0) ? 1 : diff < BigInt(0) ? -1 : 0;
 }
 
-/** Spreads the monthly extra over remaining debts (largest relief per baht first). */
 function withExtraPayments(state: AppState, extra: Satang, from: MonthKey, months: number): AppState {
   if (extra <= 0) return state;
   const payments: DebtPayment[] = [...state.payments];
@@ -286,7 +266,7 @@ function withExtraPayments(state: AppState, extra: Satang, from: MonthKey, month
       byDebt.set(d.id, [...(byDebt.get(d.id) ?? []), extraPayment]);
       left -= amt;
     }
-    if (left === extra) break; // nothing left to pay
+    if (left === extra) break;
   }
   return { ...state, payments };
 }
@@ -328,9 +308,7 @@ export function runSimulation(state: AppState, input: SimInput): SimResult {
 
   const last = rows[rows.length - 1];
   const baseLast = baselineRows[baselineRows.length - 1];
-  // A discount on a debt paid on behalf benefits whoever reimburses it, not the owner.
   const discounts = sumSatang(items.filter((i) => !i.debt.paidOnBehalf).map((i) => i.discountSatang));
-  // A payoff of a debt paid on behalf is reimbursed in the same month, so it never touched the owner's savings: nothing to add back.
   const ownCost = sumSatang(items.filter((i) => !i.debt.paidOnBehalf).map((i) => i.costSatang));
 
   return {
@@ -347,7 +325,6 @@ export function runSimulation(state: AppState, input: SimInput): SimResult {
     cashLeftSatang: lumpSum - cost,
     debtFreeMonth: debtFreeFrom(rows),
     baselineDebtFreeMonth: debtFreeFrom(baselineRows),
-    // The lump sum is separate cash, so its payoff outflow is added back to the savings projection.
     projectedSavingsSatang: last.savings + ownCost,
     baselineSavingsSatang: baseLast.savings,
     interestSavedSatang: discounts > 0 ? discounts : null,

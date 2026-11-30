@@ -5,7 +5,6 @@ import { pct, sumSatang, type Satang } from "./money";
 import { totalDebtBalance, totalDebtOutflow } from "./schedule";
 import type { AppState, BudgetItem, Transaction } from "./types";
 
-/** Expands recurring transactions into the concrete occurrences that fall inside `month`. */
 export function occurrencesInMonth(tx: Transaction, month: MonthKey): Transaction[] {
   const startDate = tx.occurredAt.slice(0, 10);
   const startMonth = monthOf(startDate);
@@ -21,7 +20,6 @@ export function occurrencesInMonth(tx: Transaction, month: MonthKey): Transactio
     return within(date) ? [{ ...tx, id: `${tx.id}@${date}`, occurredAt: `${date}${time}` }] : [];
   }
 
-  // Weekly: occurrence k falls on startDate + 7k days. Find the k range that lands inside `month`.
   const start = parse(startDate, "yyyy-MM-dd", new Date());
   const firstOfMonth = parse(`${month}-01`, "yyyy-MM-dd", new Date());
   const firstOfNext = parse(`${addMonths(month, 1)}-01`, "yyyy-MM-dd", new Date());
@@ -44,7 +42,6 @@ export function transactionsInMonth(txs: Transaction[], month: MonthKey): Transa
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 }
 
-/** The single spend definition: debt payments come from Debts, savings/investment are not spending. */
 export function isSpend(tx: Transaction): boolean {
   return tx.type === "expense" && tx.categoryId !== DEBT_CATEGORY_ID && !NON_SPEND_CATEGORY_IDS.includes(tx.categoryId);
 }
@@ -53,7 +50,6 @@ export interface BudgetLine {
   item: BudgetItem;
   budgetSatang: Satang;
   actualSatang: Satang;
-  /** What the month will really cost: the larger of budget and actual. */
   effectiveSatang: Satang;
   overSatang: Satang;
 }
@@ -67,28 +63,16 @@ export interface MonthSummary {
   budgetedFixedSatang: Satang;
   budgetedLivingSatang: Satang;
   budgetedTotalSatang: Satang;
-  /** Actual non-debt spending recorded in the Transaction Tracker. */
   actualSpendSatang: Satang;
   unbudgetedSatang: Satang;
   overBudgetSatang: Satang;
-  /** Scheduled debt cash-out (paid + still due) — comes from Debts, never from transactions. */
   debtBurdenSatang: Satang;
-  /** Part of `debtBurdenSatang` that is the user's own burden (excludes debts paid on behalf of someone else). Used for DTI only. */
   ownDebtBurdenSatang: Satang;
-  /**
-   * Money transferred back by someone else for debts flagged `paidOnBehalf`: assumed equal to that month's outflow of those debts.
-   * Counts toward money available, never toward `incomeSatang` (DTI divides own debt by income).
-   */
   reimbursementSatang: Satang;
-  /** Debt cash that has actually been paid this month. */
   debtPaidSatang: Satang;
-  /** Actual money out = recorded spend + debt actually paid. */
   actualExpenseSatang: Satang;
-  /** Projected cash-out = effective budgets + unbudgeted + debt burden. */
   projectedExpenseSatang: Satang;
-  /** income + reimbursement − budgeted total − debt burden (budget view). */
   plannedFreeSatang: Satang;
-  /** income + reimbursement − projected expense (reflects overspending). */
   availableSatang: Satang;
   savingTransfersSatang: Satang;
 }
@@ -167,7 +151,6 @@ export function monthSummary(state: AppState, month: MonthKey): MonthSummary {
   };
 }
 
-/** Real money in the savings pool: opening balance + recorded transfers up to and including `month`. */
 export function actualSavings(state: AppState, month: MonthKey): Satang {
   const first = state.transactions.reduce<MonthKey | null>((min, t) => {
     const m = monthOf(t.occurredAt);

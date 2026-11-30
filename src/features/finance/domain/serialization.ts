@@ -7,7 +7,6 @@ import type { AppState } from "./types";
 
 const MONEY_LIMIT_MESSAGE = `จำนวนเงินต้องไม่เกิน ${formatTHB(MAX_SATANG)}`;
 const satang = z.number().max(MAX_SATANG, MONEY_LIMIT_MESSAGE).int().nonnegative();
-/** The database requires these amounts to be > 0. */
 const positiveSatang = z.number().max(MAX_SATANG, MONEY_LIMIT_MESSAGE).int().positive();
 const installments = (max: number, message: string) => z.number().max(max, message).int().nonnegative();
 
@@ -21,12 +20,10 @@ const dateOnly = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "รูปแบบวันที่ต้องเป็น YYYY-MM-DD")
   .refine(isRealDate, "วันที่ไม่มีอยู่จริง");
 const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?/;
-/** Bangkok wall-clock, the shape the app writes. */
 const localDateTime = z
   .string()
   .regex(new RegExp(`${LOCAL_DATE_TIME.source}$`), "รูปแบบวันเวลาต้องเป็น YYYY-MM-DDTHH:mm")
   .refine(isRealDate, "วันที่ไม่มีอยู่จริง");
-/** Wall-clock, or any instant with an explicit offset written with a colon (the paid_at column is timestamptz). */
 const dateTime = z
   .string()
   .regex(
@@ -34,7 +31,6 @@ const dateTime = z
     "รูปแบบวันเวลาต้องเป็น YYYY-MM-DDTHH:mm (ถ้ามีเขตเวลาต้องเป็น +07:00 หรือ Z)",
   )
   .refine(isRealDate, "วันที่ไม่มีอยู่จริง");
-/** The app keeps these as Bangkok wall-clock minutes, the same shape the database mapper reads back. */
 const wallClockInstant = dateTime.transform((value, ctx) => {
   const result = tryToBangkokWallClock(value);
   if (result === null) {
@@ -43,7 +39,6 @@ const wallClockInstant = dateTime.transform((value, ctx) => {
   }
   return result;
 });
-/** Created-at stamps are UTC instants with an explicit offset, the shape the database mapper reads back. */
 const utcInstant = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/, "รูปแบบเวลาต้องเป็น ISO พร้อมเขตเวลา เช่น 2026-11-24T10:00:00Z")
@@ -55,7 +50,6 @@ const utcInstant = z
     }
     return new Date(ms).toISOString();
   });
-/** Same shape as a Postgres uuid column (any 8-4-4-4-12 hex), not only RFC 4122 versions. */
 const id = z.guid({ error: "รหัสต้องเป็น UUID" });
 const aprPercent = z
   .number()
@@ -92,7 +86,6 @@ const settingsSchema = z.object({
 
 const debtSchema = z.object({
   id,
-  /** Same normalisation as the debt form, so LINE commands (which compare codes exactly) always match. */
   code: z.string().transform((v) => v.trim().toUpperCase()),
   name: z.string(),
   provider: z.string(),
@@ -108,7 +101,6 @@ const debtSchema = z.object({
   aprPercent,
   allowPartial: z.boolean(),
   shortTerm: z.boolean(),
-  // Files and local copies written before this flag existed have no such field: they load as false.
   paidOnBehalf: z.boolean().default(false),
   createdAt: utcInstant,
 });
@@ -215,7 +207,6 @@ const appStateSchema = baseStateSchema.superRefine((state, ctx) => {
       fail(["payments", i, "debtId"], `การชำระเงินเดือน ${p.month} อ้างถึงหนี้ที่ไม่มีในไฟล์ (${p.debtId})`);
     }
   });
-  // Mirrors the partial unique indexes on debt_payments: one active installment per (debt, month), one active payoff per debt.
   const debtLabel = (debtId: string) => {
     const debt = state.debts.find((d) => d.id.toLowerCase() === debtId.toLowerCase());
     return debt ? `${debt.code} (${debt.name})` : debtId;
@@ -248,7 +239,6 @@ const appStateSchema = baseStateSchema.superRefine((state, ctx) => {
       return;
     }
     if (r.voidedAt !== null) return;
-    // Mirrors the database trigger: active repayments of one receivable never add up to more than the amount lent.
     const total = (activeRepaid.get(key) ?? 0) + r.amountSatang;
     activeRepaid.set(key, total);
     if (total > receivable.principalSatang) {
@@ -282,7 +272,6 @@ export function parseImport(text: string): ParseImportResult {
   return { ok: true, state: parsed.data.state };
 }
 
-/** Checks an in-memory state against the same rules as an import (ids, ranges, references). */
 export function validateState(state: unknown): ParseImportResult {
   const parsed = appStateSchema.safeParse(state);
   if (!parsed.success) return { ok: false, error: describeIssue(parsed.error.issues[0]) };
@@ -294,7 +283,6 @@ function describeIssue(issue: { path: PropertyKey[]; message: string }): string 
   return `ข้อมูลไม่ถูกต้อง${path ? ` (${path})` : ""}: ${issue.message}`;
 }
 
-/** Spreadsheet apps run cells that start with these as formulas, so they get a leading apostrophe. */
 const FORMULA_START = /^[=+\-@\t\r]/;
 
 function csvField(raw: string): string {

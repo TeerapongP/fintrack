@@ -11,7 +11,6 @@ const LABELS: Record<SyncStatus, { text: string; icon: typeof Cloud }> = {
   error: { text: "ซิงก์ไม่สำเร็จ", icon: CloudOff },
 };
 
-/** What the badge shows. Only the problem states keep their text visible on a phone; the healthy ones are icon-only there. */
 export function syncLabelOf(status: SyncStatus): { text: string; icon: typeof Cloud; showTextOnMobile: boolean; problem: boolean } {
   return { ...LABELS[status], showTextOnMobile: status === "error", problem: status === "error" };
 }

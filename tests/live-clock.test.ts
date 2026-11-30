@@ -11,7 +11,6 @@ const USER = "00000000-0000-4000-8000-000000000001";
 
 const persister = (): Persister => ({ persist: () => true, flush: async () => true });
 
-/** A clock the test moves by hand, the way Bangkok midnight moves the real one while a tab stays open. */
 function movableClock(start: string) {
   let value = start;
   return { clock: () => value, set: (next: string) => { value = next; } };

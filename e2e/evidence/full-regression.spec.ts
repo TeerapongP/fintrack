@@ -13,7 +13,6 @@ const LONG_WORD = "Supercalifragilisticexpialidocious".repeat(3).slice(0, 80);
 
 type Findings = string[];
 
-/** Everything measured in the browser: one evaluate per page so the checks are cheap and consistent. */
 async function measurePage(page: Page, mobile: boolean) {
   return page.evaluate((isMobile) => {
     const out: string[] = [];
@@ -27,7 +26,6 @@ async function measurePage(page: Page, mobile: boolean) {
       return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none";
     };
 
-    // charts
     const charts = Array.from(document.querySelectorAll(".recharts-wrapper")).filter(visible);
     for (const c of charts) {
       const r = c.getBoundingClientRect();
@@ -36,7 +34,6 @@ async function measurePage(page: Page, mobile: boolean) {
       if (!svg) out.push("chart wrapper without svg surface");
     }
 
-    // badges
     const badges = Array.from(document.querySelectorAll("span.rounded-full.whitespace-nowrap.shrink-0")).filter(visible);
     for (const b of badges) {
       const r = b.getBoundingClientRect();
@@ -48,13 +45,11 @@ async function measurePage(page: Page, mobile: boolean) {
       if (b.scrollWidth > b.clientWidth + 1) out.push(`badge "${label}" content clipped`);
     }
 
-    // cards must not stick out of the viewport
     for (const card of Array.from(document.querySelectorAll("div.rounded-xl")).filter(visible)) {
       const r = card.getBoundingClientRect();
       if (r.right > doc.clientWidth + 1) out.push(`card sticks out of viewport: right ${Math.round(r.right)} > ${doc.clientWidth}`);
     }
 
-    // money / dates / chips must not be split across lines
     const patterns = [/฿\s?\d[\d,]*(?:\.\d+)?/g, /\b\d{2}\/\d{2}\/\d{4}\b/g, /#\d+\b/g];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     let split = 0;
@@ -75,7 +70,6 @@ async function measurePage(page: Page, mobile: boolean) {
       }
     }
 
-    // ISO dates must never be shown (dd/MM/yyyy only)
     const iso = document.body.innerText.match(/\b\d{4}-\d{2}-\d{2}\b/);
     if (iso) out.push(`ISO date shown to the user: ${iso[0]}`);
     return out;
@@ -94,7 +88,6 @@ const ratio = (a: string, b: string) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-/** Contrast of every visible button's text against its effective (first opaque ancestor) background. */
 async function buttonContrast(page: Page, scope?: ReturnType<Page["locator"]>) {
   const root = scope ?? page.locator("body");
   return root.evaluate((rootEl) => {
@@ -123,11 +116,9 @@ async function buttonContrast(page: Page, scope?: ReturnType<Page["locator"]>) {
 
 async function checkPage(page: Page, findings: Findings, tag: string) {
   const mobile = projectName() === "mobile";
-  // Wait for transitions (theme colours, chart mount animation) to settle.
   await page.waitForTimeout(500);
   for (const f of await measurePage(page, mobile)) findings.push(`${tag}: ${f}`);
   for (const b of await buttonContrast(page)) {
-    // disabled buttons are exempt (dimmed on purpose)
     const c = ratio(b.fg, b.bg);
     if (c < 3) findings.push(`${tag}: button "${b.text}" contrast ${c.toFixed(2)} (${b.fg} on ${b.bg})`);
   }
@@ -169,7 +160,6 @@ function report(findings: Findings, testName: string) {
   expect(findings, `regression findings:\n${findings.join("\n")}`).toEqual([]);
 }
 
-/** Add one receivable and one transaction whose text is a single unbreakable 80 character word. */
 async function addLongTextData(page: Page) {
   await go(page, "ลูกหนี้");
   await page.getByRole("button", { name: "เพิ่ม", exact: true }).click();
@@ -221,7 +211,6 @@ test("[M][T] pages, populated Nov 2026 + long-word data: charts, badges, overflo
       await shot(page, FLOW, `populated-${SLUG[name]}`, theme);
     }
   }
-  // primary button text is white in light, readable in dark
   await go(page, "Debts");
   await setTheme(page, "light");
   const primary = page.getByRole("button", { name: "เพิ่มหนี้", exact: true }).first();
@@ -242,21 +231,18 @@ test("[M][T] modals: confirm payment, pay off, partial, add debt, add transactio
     await go(page, "Debts");
     await setTheme(page, theme);
 
-    // confirm payment
     await page.getByRole("button", { name: "Mark as Paid", exact: true }).first().click();
     let dlg = await checkModal(page, "ยืนยันการชำระ", findings, `${theme}/confirm-payment`);
     await shot(page, FLOW, "modal-confirm-payment", theme);
     await dlg.getByRole("button", { name: "ยกเลิก", exact: true }).click();
     await expect(dlg).toBeHidden();
 
-    // close debt early (Pay Off)
     await page.getByRole("button", { name: "Pay Off", exact: true }).first().click();
     dlg = await checkModal(page, "ปิดหนี้ก่อนกำหนด", findings, `${theme}/close-debt`);
     await shot(page, FLOW, "modal-close-debt", theme);
     await dlg.getByRole("button", { name: "ยกเลิก", exact: true }).click();
     await expect(dlg).toBeHidden();
 
-    // partial payment (SPayLater debts allow it)
     const partial = page.getByRole("button", { name: "ชำระบางส่วน", exact: true }).first();
     await partial.click();
     dlg = await checkModal(page, "ชำระบางส่วน", findings, `${theme}/partial`);
@@ -264,14 +250,12 @@ test("[M][T] modals: confirm payment, pay off, partial, add debt, add transactio
     await dlg.getByRole("button", { name: "ยกเลิก", exact: true }).click();
     await expect(dlg).toBeHidden();
 
-    // add debt (long form)
     await page.getByRole("button", { name: "เพิ่มหนี้", exact: true }).first().click();
     dlg = await checkModal(page, "เพิ่มหนี้", findings, `${theme}/add-debt`);
     await shot(page, FLOW, "modal-add-debt", theme);
     await dlg.getByRole("button", { name: "ยกเลิก", exact: true }).click();
     await expect(dlg).toBeHidden();
 
-    // add transaction with the calendar popover
     await go(page, "Transactions");
     await setTheme(page, theme);
     await page.getByRole("button", { name: "เพิ่มรายการ", exact: true }).first().click();
@@ -297,7 +281,6 @@ test("[M][T] modals: confirm payment, pay off, partial, add debt, add transactio
     if (await dlg.isVisible()) await dlg.getByRole("button", { name: "ยกเลิก", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "เพิ่มรายการ", exact: true })).toBeHidden();
 
-    // settings: import then reset
     await go(page, "Settings");
     await setTheme(page, theme);
     const download = page.waitForEvent("download");
@@ -317,7 +300,6 @@ test("[M][T] modals: confirm payment, pay off, partial, add debt, add transactio
     await dlg.getByRole("button", { name: "ยกเลิก", exact: true }).click();
     await expect(dlg).toBeHidden();
   }
-  // long-word delete confirm on receivables
   await go(page, "ลูกหนี้");
   await page.getByRole("button", { name: "ลบ", exact: true }).first().click();
   await checkModal(page, /./, findings, "long-word/delete-receivable");

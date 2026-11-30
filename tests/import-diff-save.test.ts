@@ -21,7 +21,6 @@ const tx = (id: string, note: string): Transaction => ({
   note, tags: [], recurrence: "none", recurrenceUntil: null, source: "web",
 });
 
-/** A transaction made by LINE after the tab loaded: it is in the cloud, not in the tab. */
 const lineTx = (): Transaction => ({ ...tx(LINE_TX_ID, "จาก LINE"), source: "line" });
 
 const withTransactions = (state: AppState, transactions: Transaction[]): AppState => ({ ...state, transactions });
@@ -44,7 +43,6 @@ function browser(initial: Record<string, string> = {}) {
   return { files, deps };
 }
 
-/** A cloud that holds `cloud` (plus a LINE transaction the tab never saw) and a store whose tab loaded `loaded`. */
 async function openTab(loaded: AppState, options: Parameters<typeof fakeSupabase>[0] = {}, withLineRow = true) {
   const db = fakeSupabase(options);
   await saveState(db.client, USER, null, withLineRow ? withTransactions(loaded, [...loaded.transactions, lineTx()]) : loaded);
@@ -209,7 +207,6 @@ describe("import in cloud mode against the real diff save", () => {
 describe("upload of the local copy to the cloud", () => {
   const localState = () => withTransactions(createNov2026State(NOW), [tx("00000000-0000-4000-8000-00000000d001", "local tx")]);
 
-  /** `cloud` is what the account holds; `seen` is the part of it the tab loaded (the rest was created elsewhere since). */
   async function openBlankAccount(options: Parameters<typeof fakeSupabase>[0] = {}, cloud: AppState | null = null, seen: AppState | null = cloud) {
     const db = fakeSupabase(options);
     if (cloud) await saveState(db.client, USER, null, cloud);

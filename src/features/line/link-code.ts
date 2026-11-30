@@ -10,7 +10,6 @@ export function generateLinkCode(): string {
   return code;
 }
 
-/** Extracts CODE from "ผูก CODE" (case-insensitive code). */
 export function parseLinkMessage(text: string): string | null {
   const m = text.trim().match(/^ผูก\s+([A-Za-z0-9]{8})$/);
   return m ? m[1].toUpperCase() : null;

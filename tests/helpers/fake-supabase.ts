@@ -3,11 +3,6 @@ import type { Client } from "@/features/finance/data/repository";
 export type Row = Record<string, unknown>;
 export type DbError = { message: string; code?: string };
 
-/**
- * The unique indexes of the real schema that matter to saves:
- * `unique (user_id, code)` on debts, one active installment and one active payoff per debt, and
- * `unique (user_id, line_message_id) where line_message_id is not null` on the three tables LINE writes.
- */
 export const schemaUniqueKeys = (table: string, row: Row): string[] => {
   const keys: string[] = [];
   if (table === "debts") keys.push(`code:${String(row.user_id)}:${String(row.code)}`);
@@ -21,7 +16,6 @@ export const schemaUniqueKeys = (table: string, row: Row): string[] => {
   return keys;
 };
 
-/** NOT NULL columns without a default, per table (the part of the schema a refused-row test can hit). */
 export const schemaNotNull: Record<string, string[]> = {
   user_settings: ["user_id", "plan_start_month"],
   budget_items: ["id", "user_id", "name", "kind", "amount_satang"],
@@ -33,7 +27,6 @@ export const schemaNotNull: Record<string, string[]> = {
   receivable_repayments: ["id", "user_id", "receivable_id", "amount_satang", "received_on"],
 };
 
-/** CHECK constraints of the real schema that a refused-row test can hit: column, and what its value must satisfy. */
 const schemaChecks: Record<string, Record<string, (value: number) => boolean>> = {
   budget_items: { amount_satang: (v) => v >= 0 },
   debts: { monthly_payment_satang: (v) => v >= 0, remaining_installments: (v) => v >= 0 },
@@ -45,47 +38,30 @@ const schemaChecks: Record<string, Record<string, (value: number) => boolean>> =
   user_settings: { salary_day: (v) => v >= 1 && v <= 31, savings_plan_day: (v) => v >= 1 && v <= 31 },
 };
 
-/** Columns the `authenticated` role may insert or update on user_settings (migration 20261124000400); the line_* columns are server only. */
 export const USER_SETTINGS_WRITABLE = [
   "user_id", "gross_salary_satang", "net_salary_satang", "pvd_monthly_satang", "opening_savings_satang",
   "min_reserve_satang", "extra_income_monthly_satang", "car_full_payment_satang", "plan_start_month",
   "salary_day", "savings_plan_day", "baseline_debt_satang", "custom_categories", "updated_at",
 ];
 
-/** child table -> [parent table, column]. Deleting a parent cascades; a child without its parent is refused. */
 const PARENTS: Record<string, [string, string]> = {
   debt_payments: ["debts", "debt_id"],
   receivable_repayments: ["receivables", "receivable_id"],
 };
 
 interface Options {
-  /** Largest number of rows one select returns, like PostgREST max-rows. */
   maxRows?: number;
-  /** Return an error to refuse the whole write that contains this row (a write is atomic, like one SQL statement). */
   refuse?: (table: string, row: Row) => DbError | null;
-  /** Unique keys a row holds in a table; two different ids holding the same key violate it (23505, atomic per write). Defaults to the real schema. */
   uniqueKeys?: (table: string, row: Row) => string[];
-  /** Refuse a delete of this row (the whole statement fails, like one SQL statement). */
   refuseDelete?: (table: string, row: Row) => DbError | null;
-  /**
-   * Answer a write with an HTTP status and no Postgres code (a gateway rejecting the request, e.g. 413 for a big body).
-   * `size` is the number of rows (upsert) or ids (delete) in the request; nothing is written when it answers.
-   */
   http?: (table: string, op: "upsert" | "delete", size: number) => { status: number; message: string } | null;
-  /** Fail any write to this table with a network style error (no Postgres code). */
   networkDown?: (table: string) => boolean;
-  /**
-   * SQLSTATE the owner trigger raises when the parent row is missing. `23503` after migration 20261124000700,
-   * `P0001` before it (the trigger then raised a plain exception ahead of the foreign key check).
-   */
   parentMissingCode?: string;
-  /** Turn off the NOT NULL, parent (trigger + foreign key) and repayment cap checks. */
   looseSchema?: boolean;
 }
 
 const NUMERIC = /^-?\d+(\.\d+)?$/;
 
-/** Ascending like Postgres: numbers by value (also numeric strings such as bigint), text by code point, nulls last. */
 function compareValues(a: unknown, b: unknown): number {
   if (a == null || b == null) return a == null ? (b == null ? 0 : 1) : -1;
   const numeric = (v: unknown) => typeof v === "number" || (typeof v === "string" && NUMERIC.test(v));
@@ -95,7 +71,6 @@ function compareValues(a: unknown, b: unknown): number {
   return x === y ? 0 : x < y ? -1 : 1;
 }
 
-/** In-memory slice of supabase-js: filtered, paged selects with ordering, atomic upserts with ON CONFLICT, cascading deletes. */
 export function fakeSupabase(options: Options = {}) {
   const tables = new Map<string, Map<string, Row>>();
   const calls: { op: string; table: string; rows?: number; from?: number; to?: number }[] = [];
@@ -110,7 +85,6 @@ export function fakeSupabase(options: Options = {}) {
     table(name).set(keyOf(name, row), row);
   });
 
-  /** What the database checks for one row of a write, against `draft` (the table as this statement leaves it). */
   const checkRow = (name: string, row: Row, draft: Map<string, Row>): DbError | null => {
     if (options.looseSchema) return null;
     for (const [column, holds] of Object.entries(schemaChecks[name] ?? {})) {
@@ -170,7 +144,6 @@ export function fakeSupabase(options: Options = {}) {
                 const denied = Object.keys(row).find((column) => !USER_SETTINGS_WRITABLE.includes(column));
                 if (denied) error ??= { message: `permission denied for table user_settings (column ${denied})`, code: "42501" };
               }
-              // The primary key is global, but a row of another user is invisible to this one: RLS refuses the update.
               const owner = table(name).get(keyOf(name, row))?.user_id;
               if (owner !== undefined && owner !== row.user_id) {
                 error ??= { message: `new row violates row-level security policy for table "${name}"`, code: "42501" };

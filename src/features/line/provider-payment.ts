@@ -57,13 +57,11 @@ function successReply(after: AppState, items: DueItem[], payments: DebtPayment[]
   return `บันทึกแล้ว: จ่าย ${label} ${items.length} รายการ\n${lines.join("\n")}\nรวม ${formatTHB(total)}\n${label} คงเหลือ ${formatTHB(remaining)}`;
 }
 
-/** Debts whose provider, group or resolved provider (blank provider: type or code prefix) equals `provider`, case-insensitively. */
 export function findProviderDebts(state: AppState, provider: string): Debt[] {
   const key = provider.toLowerCase();
   return state.debts.filter((d) => d.provider.toLowerCase() === key || d.group.toLowerCase() === key || providerOf(d)?.toLowerCase() === key);
 }
 
-/** Pays several debts of one provider whose due amounts this month add up to exactly `totalSatang`. */
 export function payProviderTotal(state: AppState, provider: string, totalSatang: Satang, month: MonthKey, now: string): MultiPaymentResult {
   const fail = (reply: string): MultiPaymentResult => ({ ok: false, state, reply });
   const debts = findProviderDebts(state, provider);
@@ -88,7 +86,6 @@ export function payProviderTotal(state: AppState, provider: string, totalSatang:
   return { ok: true, state: paid.state, payments: paid.payments, reply: successReply(paid.state, matches[0], paid.payments, label, debts) };
 }
 
-/** Pays this month's installment of each listed debt code; all or nothing. */
 export function payInstallmentCodes(state: AppState, codes: string[], month: MonthKey, now: string): MultiPaymentResult {
   const fail = (reply: string): MultiPaymentResult => ({ ok: false, state, reply });
   const uniqueCodes = [...new Set(codes)];

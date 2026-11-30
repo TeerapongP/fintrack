@@ -12,37 +12,17 @@ export const RETRY_MS = 10_000;
 export const LOCAL_KEY = "fintrack:v1";
 const LOCAL_VERSION = 1;
 
-/**
- * Both kinds are saved the same way, as a diff against the last saved state. `import` (import, reset, upload of the
- * local copy) only changes the status text while it is unfinished, because closing the page half way leaves a mix.
- */
 export type SaveKind = "edit" | "import";
 
-/** `restorable` is true while a refused delete can be undone with `restoreRefused`. */
 export type SetStatus = (status: SyncStatus, message?: string | null, restorable?: boolean) => void;
 
-/** Shown while an import / reset / upload is saving or retrying. A save cut off half way leaves old and new rows mixed in the cloud. */
 export const IMPORT_UNFINISHED_MESSAGE =
   "กำลังบันทึกการนำเข้า อย่าปิดหน้านี้ ถ้าปิดกลางทางให้นำเข้าไฟล์เดิมอีกครั้ง ระบบจะบันทึกให้ตรงกับไฟล์";
 
-/**
- * Where store actions send their result. Nothing here runs until an action calls `persist`, so creating a
- * persister does no I/O and registers no listeners.
- */
 export interface Persister {
-  /** Queues the state. False when it cannot be accepted at all (the account moved on elsewhere), so the edit must be refused. */
   persist(state: AppState, kind: SaveKind): boolean;
-  /**
-   * Saves anything pending now. Resolves true when everything not refused for good is stored, false when a save failed
-   * (a transient failure is retried by the persister itself) or some rows were refused.
-   */
   flush(): Promise<boolean>;
-  /**
-   * Cloud mode. Returns `current` with the rows of every refused delete put back from the last cloud-confirmed state,
-   * or null when no refused delete can be restored. The caller commits the result like any edit.
-   */
   restoreRefused?(current: AppState): AppState | null;
-  /** Local mode only: reports states written by another tab. Returns the unsubscribe function. */
   watchExternal?(onState: (state: AppState) => void): () => void;
 }
 
@@ -52,7 +32,6 @@ export type LocalStorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
-/** Reads the `{ state: { state }, version }` envelope this app has always written. Anything else is null. */
 export function parseLocalState(raw: string | null): AppState | null {
   if (!raw) return null;
   try {
@@ -94,7 +73,6 @@ export interface StorageChange {
 
 export interface LocalDeps {
   storage: LocalStorageLike | null;
-  /** The raw value that produced the initial state, so a repeat of it is not treated as another tab's write. */
   initialRaw: string | null;
   setStatus: SetStatus;
   subscribeStorage: (listener: (change: StorageChange) => void) => () => void;
@@ -107,10 +85,6 @@ export function browserStorageEvents(listener: (change: StorageChange) => void):
   return () => window.removeEventListener("storage", handler);
 }
 
-/**
- * Local mode. Every edit rewrites the whole JSON, so a tab that applied the other tab's latest state first
- * (see `watchExternal`) never overwrites it with an older copy.
- */
 export function createLocalPersister(deps: LocalDeps): Persister {
   const key = deps.key ?? LOCAL_KEY;
   let lastRaw = deps.initialRaw;
@@ -163,18 +137,15 @@ export interface CloudDeps {
   save: typeof saveState;
   createSettings: typeof createSettingsIfMissing;
   setStatus: SetStatus;
-  /** Called every time a save leaves nothing pending and nothing refused, also when it was a retry of an earlier queued state. */
   onSaved: () => void;
 }
 
-/** What the writer knows about the cloud copy. `unknown` means a save failed part way, so nothing is assumed. */
 type CloudBase = { kind: "absent" } | { kind: "known"; state: AppState } | { kind: "unknown" };
 
 const emptied = (state: AppState): AppState => ({
   ...state, budgetItems: [], debts: [], payments: [], transactions: [], goals: [], receivables: [], receivableRepayments: [],
 });
 
-/** `orphans`: payments / repayments of a refused parent delete that the same save round did delete, so "restore" can bring them back too. */
 interface RefusedEntry {
   failure: SaveFailure;
   json: string | null;
@@ -183,12 +154,10 @@ interface RefusedEntry {
 
 const refusedKey = (f: SaveFailure) => `${f.table}/${f.op}/${f.id ?? ""}`;
 
-/** What a refused delete remembers about its row: it was gone from the target, which is also what a later delete wants. */
 const DELETE_SENTINEL = "deleted";
 const snapshotOf = (state: AppState, f: SaveFailure): string | null =>
   failureRowJson(state, f) ?? (f.op === "delete" ? DELETE_SENTINEL : null);
 
-/** The parent row a child of `table` points at, read from the state the child was saved from. */
 function parentOf(state: AppState, f: SaveFailure): NonNullable<SaveFailure["parent"]> | null {
   if (f.table === "debt_payments") {
     const debtId = state.payments.find((p) => p.id === f.id)?.debtId;
@@ -201,7 +170,6 @@ function parentOf(state: AppState, f: SaveFailure): NonNullable<SaveFailure["par
   return null;
 }
 
-/** Log text: SQLSTATE codes and counts only, never the raw database message or a row id. */
 function logSummaryOf(error: unknown): string {
   if (error instanceof SaveFailedError) {
     return `save refused: ${error.failures.length} rows, ${error.written} written, codes ${[...new Set(error.failures.map((f) => f.code ?? "none"))].join(",")}`;
@@ -211,11 +179,6 @@ function logSummaryOf(error: unknown): string {
 }
 export const CONFLICT_MESSAGE = "พบข้อมูลในบัญชีนี้อยู่แล้ว กรุณารีเฟรชหน้าเพื่อโหลดข้อมูลล่าสุด การแก้ไขล่าสุดยังไม่ถูกบันทึก";
 
-/**
- * Cloud mode for one signed-in user. Debounced, one save at a time, retried every RETRY_MS after a failure.
- * The retry timer is armed by the failing save itself. Financial data is never written to localStorage.
- * `userId` and `initial` come from the server: `initial` is the state it loaded, or null when the account has no settings row yet.
- */
 export function createCloudPersister(
   userId: string,
   initial: AppState | null,
@@ -226,17 +189,10 @@ export function createCloudPersister(
   const createSettings = deps.createSettings ?? createSettingsIfMissing;
 
   let base: CloudBase = initial ? { kind: "known", state: initial } : { kind: "absent" };
-  /** The last state the cloud confirmed (boot, a saved edit or import, a partial save's known part). */
   let confirmed: AppState | null = initial;
-  /** Ids this tab has seen or written. With an unknown base only these may be deleted; rows made elsewhere are left alone. */
   let known: KnownIds = initial ? knownIdsOf(initial) : emptyKnownIds();
-  /**
-   * Rows the database refused for good, each with the row as it was when refused. A row stays out of every automatic
-   * retry until the user changes it (or deletes it); the rest of the state is saved normally.
-   */
   const refused = new Map<string, RefusedEntry>();
   let pending: AppState | null = null;
-  /** An import is queued or retrying and not yet saved; its status text warns against closing the page. */
   let importUnfinished = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let inflight: Promise<boolean> | null = null;
@@ -250,12 +206,6 @@ export function createCloudPersister(
     }, ms);
   };
 
-  /**
-   * Forgets refusals whose row the user has since changed; a changed row is saved again. A refused delete is also
-   * forgotten once the confirmed cloud copy no longer holds the row. A child skipped because its parent was refused
-   * stays skipped for exactly as long as that parent entry stays, so it is never sent (and refused again) by an
-   * unrelated save; the moment the parent entry goes (changed, deleted), its children are sent again with it.
-   */
   function pruneRefused(target: AppState): void {
     const goneFromCloud = (f: SaveFailure) =>
       f.op === "delete" && f.id !== null && base.kind === "known" && failureRowJson(base.state, f) === null;
@@ -272,7 +222,6 @@ export function createCloudPersister(
     }
   }
 
-  /** A child the database refused with 23503 while its parent is itself a refused row is skipped, not refused on its own. */
   function recordRefusal(target: AppState, f: SaveFailure, before: AppState | null): void {
     let failure = f;
     const parent = f.code === "23503" ? parentOf(target, f) : null;
@@ -299,7 +248,6 @@ export function createCloudPersister(
     const frozen = [...refused.values()].map((e) => e.failure);
     const baseNow: CloudBase = base;
     const baseState = baseNow.kind === "known" ? baseNow.state : null;
-    // A refused row is rolled back to what the cloud was last confirmed to hold, also when the base is unknown.
     const effective = frozen.length > 0 ? stateAfterPartialSave(baseState ?? confirmed ?? emptied(target), target, frozen) : target;
     if (baseNow.kind === "known" && baseNow.state === effective) {
       pending = null;
@@ -323,7 +271,6 @@ export function createCloudPersister(
       if (baseNow.kind === "known") {
         await save(client, userId, baseNow.state, effective);
       } else {
-        // A refused row is left as the cloud holds it, so it must not look like a row the user deleted.
         const deletable = emptyKnownIds();
         for (const table of Object.keys(known) as (keyof KnownIds)[]) {
           const refusedIds = new Set(frozen.filter((f) => f.table === table).map((f) => f.id));
@@ -331,8 +278,6 @@ export function createCloudPersister(
         }
         await save(client, userId, null, effective, deletable, confirmed);
       }
-      // Everything but the refused rows (tracked in `refused`) is saved, so later saves can diff again instead of
-      // reading the whole account first.
       base = { kind: "known", state: effective };
       confirmed = effective;
       if (pending === target) pending = null;
@@ -349,7 +294,6 @@ export function createCloudPersister(
     } catch (e) {
       console.error("fintrack: cloud save failed", logSummaryOf(e));
       if (e instanceof SaveFailedError) {
-        // Everything in `failures` was refused for good, so even the settings row is not retried on a timer.
         const retryable = e.failures.filter((f) => f.table === "user_settings" && base.kind !== "known" && !isPermanentCode(f.code));
         for (const f of e.failures) {
           if (retryable.includes(f)) continue;

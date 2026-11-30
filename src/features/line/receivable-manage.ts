@@ -24,7 +24,6 @@ const NUMBER_ONLY = /^฿?\d[\d,]*(?:\.\d+)?$/;
 const NUMERIC_LOOKING = /^[-+฿]?\d/;
 const LUMP_TOKEN = /^#([1-9]\d{0,5})$/;
 
-/** `#2` -> 2. A token starting with `#` that is anything else (`#0`, `#x`, `#`) is "invalid". */
 export function parseLumpToken(token: string): number | "invalid" {
   const match = token.match(LUMP_TOKEN);
   return match ? Number(match[1]) : "invalid";
@@ -33,7 +32,6 @@ export function parseLumpToken(token: string): number | "invalid" {
 export const invalidLumpReply = (token: string): string =>
   `ลำดับก้อน "${token}" ไม่ถูกต้อง พิมพ์ # ตามด้วยเลขตั้งแต่ 1 เช่น #2`;
 
-/** "#2 ให้ยืม ฿6,500.00 ได้คืนแล้ว ฿500.00 ค้าง ฿6,000.00 (ยืมเมื่อ 24/11/2026)" */
 export function describeLump(state: AppState, r: Receivable, n: number | null): string {
   const received = receivedAmount(r, state.receivableRepayments);
   return (
@@ -46,16 +44,11 @@ export function lumpChoices(state: AppState, lumps: { receivable: Receivable; n:
   return lumps.map((l) => `- ${describeLump(state, l.receivable, l.n)}`).join("\n");
 }
 
-/**
- * "ให้ยืม เปา 500" / "ลูกหนี้ใหม่ เปา 1,500.50 บาท". The amount is the last token (or the one before a closing "ใหม่"), so a name
- * may hold spaces. "ให้ยืม เปา #2 500" picks a lump, "ให้ยืม เปา 500 ใหม่" forces a separate new lump. `text` is already trimmed and single-spaced.
- */
 export function parseAddReceivable(text: string): ReceivableManageIntent | null {
   const match = text.match(/^(?:ให้ยืม|ลูกหนี้ใหม่)(?:\s+(.*))?$/);
   if (!match) return null;
   const tokens = (match[1] ?? "").split(" ").filter(Boolean);
   const isCurrencyWord = (t: string | undefined) => t === "บาท" || t === "฿";
-  // "ใหม่" counts only as the very last token and only right after a valid amount, so a person named ใหม่ is never affected.
   let forceNew = false;
   if (tokens.length >= 2 && tokens[tokens.length - 1] === "ใหม่") {
     const before = isCurrencyWord(tokens[tokens.length - 2]) ? tokens[tokens.length - 3] : tokens[tokens.length - 2];
@@ -72,7 +65,6 @@ export function parseAddReceivable(text: string): ReceivableManageIntent | null 
   const amountSatang = amountToken ? parseBahtInput(amountToken[1]) : null;
   if (amountSatang === null || amountSatang <= 0) return { kind: "invalid", reply: `ยอดเงินไม่ถูกต้อง ต้องมากกว่า 0 และไม่เกินที่ระบบรองรับ ${ADD_USAGE}` };
   const nameTokens = tokens.slice(0, -1);
-  // "#n" right before the amount selects a lump to add to; any other word starting with "#" is not allowed in a name.
   let lump: number | undefined;
   const selector = nameTokens[nameTokens.length - 1];
   if (selector?.startsWith("#")) {
@@ -86,7 +78,6 @@ export function parseAddReceivable(text: string): ReceivableManageIntent | null 
   if (!person) return { kind: "invalid", reply: `ต้องระบุชื่อลูกหนี้ ${ADD_USAGE}` };
   if (person.length > MAX_NAME_LENGTH) return { kind: "invalid", reply: `ชื่อยาวเกิน ${MAX_NAME_LENGTH} ตัวอักษร ${ADD_USAGE}` };
   if (nameTokens.some((token) => token.startsWith("#"))) return { kind: "invalid", reply: `ชื่อห้ามมีคำที่ขึ้นต้นด้วย # (ใช้ #เลข ก่อนยอดเท่านั้น) ${ADD_USAGE}` };
-  // "เปา 2 500" is ambiguous: an amount typed with a space, or a name ending in a number. Ask rather than guess.
   const beforeAmount = nameTokens[nameTokens.length - 1];
   if (NUMBER_ONLY.test(beforeAmount)) {
     return { kind: "invalid", reply: `ไม่แน่ใจว่า "${beforeAmount}" เป็นส่วนของชื่อหรือยอดเงิน พิมพ์ยอดโดยไม่เว้นวรรค และอย่าใช้ตัวเลขล้วนท้ายชื่อ ${ADD_USAGE}` };
@@ -94,14 +85,12 @@ export function parseAddReceivable(text: string): ReceivableManageIntent | null 
   return { kind: "add_receivable", person, amountSatang, ...(lump !== undefined ? { lump } : {}), ...(forceNew ? { forceNew: true as const } : {}) };
 }
 
-/** "ลบลูกหนี้ เปา [#2]" / "ปิดลูกหนี้ เปา" asks; "ยืนยันลบลูกหนี้ เปา [#2]" deletes. `ปิด PN-003` (a debt code) never reaches this parser's pattern. */
 export function parseRemoveReceivable(text: string): ReceivableManageIntent | null {
   const match = text.match(/^(ยืนยัน)?(?:ลบ|ปิด)ลูกหนี้(?:\s+(.*))?$/);
   if (!match) return null;
   const tokens = (match[2] ?? "").split(" ").filter(Boolean);
   let lump: number | undefined;
   let principalSatang: Satang | undefined;
-  // "ยืนยันลบลูกหนี้ เปา #2 6500": the principal binds the confirmation to that lump.
   const beforeLast = tokens[tokens.length - 2];
   const lastToken = tokens[tokens.length - 1];
   if (beforeLast?.startsWith("#") && lastToken !== undefined && AMOUNT_TOKEN.test(lastToken)) {
@@ -123,9 +112,7 @@ export function parseRemoveReceivable(text: string): ReceivableManageIntent | nu
 }
 
 export interface AddOptions {
-  /** `#n`: add the amount to this lump of the name. */
   lump?: number;
-  /** "ใหม่": always create a separate receivable. */
   forceNew?: boolean;
 }
 
@@ -151,12 +138,6 @@ function createLump(state: AppState, person: string, amountSatang: Satang, now: 
   };
 }
 
-/**
- * Known limit: raising a principal is a read-modify-write of the whole state (`loadState`, apply, `saveState`) with no
- * lock across requests. Two different LINE messages of one user processed at the same moment can both read the old
- * principal, and the later save overwrites the earlier one. Redelivery of the SAME message is safe (claim table); the
- * reply always shows the running total ("ยอดรวมให้ยืม") so the user can spot a lost add. An atomic fix needs a database RPC.
- */
 function addToLump(state: AppState, lump: { receivable: Receivable; n: number }, many: boolean, amountSatang: Satang): ReceivableManageResult {
   const raised = raisePrincipal(state, lump.receivable.id, amountSatang);
   if (!raised.ok) return { ok: false, state, reply: `${raised.error} ยังไม่ได้เพิ่มยอด` };
@@ -171,10 +152,6 @@ function addToLump(state: AppState, lump: { receivable: Receivable; n: number },
   };
 }
 
-/**
- * Lending to a name that already has exactly one unpaid receivable adds to it; with none unpaid a new one is created;
- * with several unpaid ones nothing is guessed. `#n` picks a lump, `forceNew` ("ใหม่") always creates a separate one.
- */
 export function addReceivableByLine(state: AppState, person: string, amountSatang: Satang, now: string, opts: AddOptions = {}): ReceivableManageResult {
   const fail = (reply: string): ReceivableManageResult => ({ ok: false, state, reply });
   const lumps = lumpsNamed(state, person);
@@ -201,11 +178,6 @@ export function addReceivableByLine(state: AppState, person: string, amountSatan
 
 const plainBaht = (s: Satang): string => satangToBahtString(s).replace(/\.00$/, "");
 
-/**
- * Only an exact name (case-insensitive) is deleted, never a prefix. With several receivables of the name a `#n` is
- * required and the confirmation must also carry that lump's principal, even for a repaid lump, so a number that moved
- * after a renumbering cannot delete the wrong one. A single receivable that is fully repaid goes at once.
- */
 export function removeReceivableByLine(
   state: AppState, person: string, confirmed: boolean, lump?: number, principalSatang?: Satang,
 ): ReceivableManageResult {

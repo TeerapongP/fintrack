@@ -73,7 +73,6 @@ function SyncErrorNotice() {
   const exportButton = isSessionExpiredMessage(message) ? (
     <button type="button" onClick={exportScreen} className="rounded-md border border-danger/40 px-2 py-1 font-medium hover:bg-danger/10">ส่งออก JSON</button>
   ) : null;
-  // A retry shows `saving` while the last explanation (or the unfinished-import warning) still applies.
   if (status === "saving" && message) {
     return (
       <div className="flex max-w-md flex-col items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 text-center text-xs text-muted">

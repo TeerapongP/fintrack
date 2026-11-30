@@ -7,10 +7,6 @@ import { createNov2026State } from "./fixtures/nov-2026";
 import { fakeAdmin } from "./helpers/fake-admin";
 import { fakeSupabase } from "./helpers/fake-supabase";
 
-/**
- * Merge-on-lend behaviour. Black-box tests: signed LINE webhook bodies go through the real route handler, the real loadState/saveState and the
- * real command parser; only the database (in-memory fakes) and LINE's reply endpoint (fetch) are replaced.
- */
 const holder = vi.hoisted(() => ({ client: null as unknown }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => holder.client }));
 
@@ -29,7 +25,6 @@ const lineBody = (messageId: string, text: string, lineUser = LINE_USER) =>
 const request = (body: string, signature: string | null = sign(body)) =>
   new Request("http://localhost/api/line/webhook", { method: "POST", headers: signature ? { "x-line-signature": signature } : {}, body });
 
-/** Recording builder for user_settings: the webhook reads it by line_user_id and links it (admin), loadState/saveState use the domain fake. */
 function compositeClient(domain: ReturnType<typeof fakeSupabase>, admin: ReturnType<typeof fakeAdmin>) {
   const TERMINAL = new Set(["maybeSingle", "range", "then", "single"]);
   const settingsBuilder = () => {
@@ -63,14 +58,11 @@ interface Env {
   domain: ReturnType<typeof fakeSupabase>;
   admin: ReturnType<typeof fakeAdmin>;
   fetchMock: ReturnType<typeof vi.fn>;
-  /** Sends a text as a new LINE message (or a given id) and returns the HTTP status and the reply text sent to LINE (null: none). */
   say: (text: string, messageId?: string) => Promise<{ status: number; reply: string | null }>;
   receivables: () => Record<string, unknown>[];
-  /** The state the web loads for the user (real loadState). */
   webState: () => ReturnType<typeof loadState>;
   repayments: (activeOnly?: boolean) => Record<string, unknown>[];
   payments: () => Record<string, unknown>[];
-  /** Every reply sent so far. */
   replies: () => string[];
 }
 
@@ -93,7 +85,6 @@ async function setup(options: { linked?: boolean } = {}): Promise<Env> {
   let counter = 0;
   const say: Env["say"] = async (text, messageId) => {
     tick += 1;
-    // Each message arrives a minute later, so lumps added one after the other differ in createdAt like they do in real life.
     vi.setSystemTime(new Date(START + tick * 60_000));
     const before = fetchMock.mock.calls.length;
     counter += 1;
@@ -131,12 +122,10 @@ const amounts = (env: Env) => env.repayments(true).map((r) => Number(r.amount_sa
 const snapshot = (env: Env) => JSON.stringify([env.receivables(), env.repayments()]);
 const addedOk = (reply: string | null) => (reply ?? "").includes("เพิ่มลูกหนี้แล้ว");
 const merged = (reply: string | null) => (reply ?? "").includes("เพิ่มยอดให้ยืม");
-/** The #n the web shows for each receivable row, in row (createdAt) order. */
 async function webNumbers(env: Env) {
   const web = (await env.webState())!;
   return env.receivables().map((row) => lumpNumber(web, web.receivables.find((r) => r.id === row.id)!));
 }
-/** The "ก้อนที่ N" / "#N" numbers a reply mentions. */
 const numbersIn = (reply: string | null) => [...(reply ?? "").matchAll(/#(\d+)/g)].map((m) => Number(m[1]));
 
 describe("(a) a plain add merges into the single unpaid lump", () => {
@@ -161,7 +150,6 @@ describe("(a) a plain add merges into the single unpaid lump", () => {
     expect(second.reply).toContain("800");
     expect(second.reply).toContain("500");
     expect(second.reply).toContain("300");
-    // received and outstanding of the merged lump are part of the reply (nothing received yet)
     expect(second.reply).toContain("ได้คืนแล้ว ฿0.00 ค้าง ฿800.00");
     expect(second.reply).not.toContain("เพิ่มลูกหนี้แล้ว");
     expect(second.reply).not.toContain("ก้อนที่ 2");
@@ -224,20 +212,17 @@ describe("(d) the #n selector", () => {
     expect(two.reply).toContain("#2");
     expect(principals(env)).toEqual([50000, 35000]);
 
-    // typo / nonexistent
     let before = snapshot(env);
     for (const text of ["ให้ยืม เป #1 50", "ให้ยืม เป #2 50", "ให้ยืม เปาา #1 50", "ให้ยืม เปา #3 50", "ให้ยืม เปา #0 50"]) {
       const res = await env.say(text);
       expect(res.status, text).toBe(200);
       expect(res.reply, text).toBeTruthy();
       expect(merged(res.reply), text).toBe(false);
-      // "เป #1" is a different NAME with no unpaid lump: that is a "lump of an unknown debtor" refusal, never a write
       expect(snapshot(env), text).toBe(before);
     }
     const noThree = await env.say("ให้ยืม เปา #3 50");
     expect(noThree.reply).toContain("ไม่มีก้อนที่ 3");
 
-    // repaid lump #1
     await env.say("เปา #1 จ่ายหนี้ 500");
     before = snapshot(env);
     const paid = await env.say("ให้ยืม เปา #1 50");
@@ -256,10 +241,8 @@ describe("(e) everything repaid: a plain add creates a new receivable", () => {
     expect(res.reply).toContain("เพิ่มลูกหนี้แล้ว");
     expect(res.reply).toContain("ก้อนที่ 2");
     expect(principals(env)).toEqual([50000, 20000]);
-    // the repaid lump kept its repayment and is still principal 500 with 500 received
     expect(env.repayments(true)).toHaveLength(1);
     expect(env.repayments(true)[0].receivable_id).toBe(env.receivables()[0].id);
-    // now exactly one lump is unpaid, so the next plain add merges into lump #2 (not into the repaid one)
     const again = await env.say("ให้ยืม เปา 30");
     expect(merged(again.reply)).toBe(true);
     expect(principals(env)).toEqual([50000, 23000]);
@@ -295,7 +278,6 @@ describe("(f) redelivery raises the principal exactly once", () => {
     await env.say("ให้ยืม เปา 500");
     await env.say("ให้ยืม เปา 100", "stale-id");
     expect(principals(env)).toEqual([60000]);
-    // jump the fake clock well past the stale window, then redeliver the same id
     vi.setSystemTime(new Date(START + 10_000 * 60_000 + CLAIM_STALE_MS + 5_000));
     const before = env.replies().length;
     const res = await POST(request(lineBody("stale-id", "ให้ยืม เปา 100")));
@@ -307,7 +289,6 @@ describe("(f) redelivery raises the principal exactly once", () => {
       expect(text).not.toContain("เพิ่มยอดให้ยืม");
       expect(text).toContain("ไม่แน่ใจ");
     }
-    // a genuinely new message id is a new command
     await env.say("ให้ยืม เปา 100", "fresh-id");
     expect(principals(env)).toEqual([70000]);
   });
@@ -316,7 +297,6 @@ describe("(f) redelivery raises the principal exactly once", () => {
 describe("(g) limits and names", () => {
   it("should refuse an add that would push the principal over MAX_SATANG and change nothing", async () => {
     const env = await setup();
-    // MAX_SATANG = 9,007,199,254,740,991 satang = 90,071,992,547,409.91 baht
     const first = await env.say("ให้ยืม เปา 90071992547409.90");
     expect(addedOk(first.reply), first.reply ?? "").toBe(true);
     expect(principals(env)).toEqual([9007199254740990]);
@@ -326,7 +306,6 @@ describe("(g) limits and names", () => {
     expect(merged(over.reply)).toBe(false);
     expect(over.reply).toContain("ยังไม่ได้เพิ่มยอด");
     expect(snapshot(env)).toBe(before);
-    // exactly up to the ceiling is still allowed
     const edge = await env.say("ให้ยืม เปา 0.01");
     expect(merged(edge.reply)).toBe(true);
     expect(principals(env)).toEqual([9007199254740991]);
@@ -358,7 +337,6 @@ describe("(g) limits and names", () => {
     const second = await env.say("ให้ยืม ใหม่ 50");
     expect(merged(second.reply)).toBe(true);
     expect(principals(env)).toEqual([15000]);
-    // and ใหม่ as the closing token still forces a lump for that person
     const forced = await env.say("ให้ยืม ใหม่ 10 ใหม่");
     expect(forced.reply).toContain("ก้อนที่ 2");
     expect(principals(env)).toEqual([15000, 1000]);
@@ -378,33 +356,30 @@ describe("(g) limits and names", () => {
 describe("(h) web and LINE agree on the lump numbers", () => {
   it("should show the #n the web computes in every reply after a mix of merge, ใหม่ and repaid lumps", async () => {
     const env = await setup();
-    await env.say("ให้ยืม เปา 500"); // #1
-    await env.say("ให้ยืม เปา 100"); // merge into #1
-    const second = await env.say("ให้ยืม เปา 300 ใหม่"); // #2
+    await env.say("ให้ยืม เปา 500");
+    await env.say("ให้ยืม เปา 100");
+    const second = await env.say("ให้ยืม เปา 300 ใหม่");
     expect(await webNumbers(env)).toEqual([1, 2]);
     expect(second.reply).toContain("ก้อนที่ 2");
     expect(second.reply).toContain("#2 จ่ายหนี้");
 
-    await env.say("เปา #1 จ่ายหนี้ 600"); // repay #1 fully
-    const third = await env.say("ให้ยืม เปา 700 ใหม่"); // #3, #1 repaid
+    await env.say("เปา #1 จ่ายหนี้ 600");
+    const third = await env.say("ให้ยืม เปา 700 ใหม่");
     expect(await webNumbers(env)).toEqual([1, 2, 3]);
     expect(third.reply).toContain("ก้อนที่ 3");
 
-    // two unpaid (#2, #3): the refusal lists exactly the unpaid ones with the web numbers
     const refused = await env.say("ให้ยืม เปา 5");
     expect(numbersIn(refused.reply).slice(0, 2)).toEqual([2, 3]);
     const web = (await env.webState())!;
     const unpaid = web.receivables.filter((r) => r.principalSatang !== 60000);
     expect(unpaid.map((r) => lumpNumber(web, r))).toEqual([2, 3]);
 
-    // merge into #3 by selector: the reply names #3, the DB row that grew is the web's #3
     const into3 = await env.say("ให้ยืม เปา #3 100");
     expect(into3.reply).toContain("#3");
     const grown = env.receivables().find((r) => r.principal_satang === 80000)!;
     const web2 = (await env.webState())!;
     expect(lumpNumber(web2, web2.receivables.find((r) => r.id === grown.id)!)).toBe(3);
 
-    // after #2 is repaid, exactly one is unpaid (#3): a plain add merges into it and the reply says #3
     await env.say("เปา #2 จ่ายหนี้ 300");
     const plain = await env.say("ให้ยืม เปา 20");
     expect(merged(plain.reply)).toBe(true);
@@ -441,7 +416,7 @@ describe("(i) the 6,500 / 500 delete flow with a merged lump", () => {
     const env = await setup();
     await env.say("ให้ยืม เปา 6500");
     await env.say("ให้ยืม เปา 3000 ใหม่");
-    await env.say("ให้ยืม เปา #1 500"); // lump 1 is now 7000
+    await env.say("ให้ยืม เปา #1 500");
     expect(principals(env)).toEqual([700000, 300000]);
     const before = snapshot(env);
     const stale = await env.say("ยืนยันลบลูกหนี้ เปา #1 6500");
@@ -486,22 +461,19 @@ describe("(k) a stale web tab saving after a LINE merge must not revert the prin
   it("should keep the merged principal when the tab saves another change from its old copy", async () => {
     const env = await setup();
     await env.say("ให้ยืม เปา 500");
-    const tab = (await env.webState())!; // what the open tab holds
+    const tab = (await env.webState())!;
     expect(tab.receivables[0].principalSatang).toBe(50000);
 
-    await env.say("ให้ยืม เปา 300"); // LINE merges: 800
+    await env.say("ให้ยืม เปา 300");
     expect(principals(env)).toEqual([80000]);
 
-    // the stale tab changes an unrelated setting and saves with its old copy as `before`
     await saveState(env.domain.client, USER, tab, { ...tab, settings: { ...tab.settings, minReserveSatang: 12345 } });
     expect(principals(env)).toEqual([80000]);
 
-    // the tab with an unknown before (merge against the cloud) must not revert it either
     const { knownIdsOf } = await import("@/features/finance/data/repository");
     await saveState(env.domain.client, USER, null, { ...tab, settings: { ...tab.settings, minReserveSatang: 777 } }, knownIdsOf(tab), tab);
     expect(principals(env)).toEqual([80000]);
 
-    // a fresh web load shows 800 and the lump keeps its original dates
     const fresh = (await env.webState())!;
     expect(fresh.receivables[0].principalSatang).toBe(80000);
     expect(fresh.receivables[0].createdAt).toBe(tab.receivables[0].createdAt);
@@ -514,7 +486,6 @@ describe("(k) a stale web tab saving after a LINE merge must not revert the prin
     await env.say("ให้ยืม เปา 300");
     const rep = { id: "00000000-0000-4000-8000-0000000000b1", receivableId: tab.receivables[0].id, amountSatang: 70000, receivedOn: "2026-11-24", note: "", voidedAt: null, source: "web" as const };
     await saveState(env.domain.client, USER, tab, { ...tab, receivableRepayments: [rep] }).then(() => undefined, () => undefined);
-    // 700 is above the tab's 500 but within the merged 800
     expect(env.repayments(true).map((r) => r.id)).toEqual([rep.id]);
     expect(principals(env)).toEqual([80000]);
   });

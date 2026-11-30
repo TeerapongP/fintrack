@@ -17,16 +17,12 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: "savings", name: "Savings", type: "expense" },
   { id: "investment", name: "Investment", type: "expense" },
   { id: "other", name: "อื่น ๆ", type: "both" },
-  // Needed so fixed items (car instalment / fuel) have their own category.
   { id: "car_payment", name: "ค่าผ่อนรถยนต์", type: "expense" },
   { id: "fuel", name: "ค่าน้ำมัน", type: "expense" },
 ];
 
-/** Moving money into savings. Not spending, increases the savings pool. */
 export const SAVING_CATEGORY_IDS = ["emergency_fund", "savings"];
-/** Money set aside but not liquid; neither spending nor part of the cash pool. */
 export const NON_SPEND_CATEGORY_IDS = [...SAVING_CATEGORY_IDS, "investment"];
-/** Debt payments belong to the Debts feature; manual entry would double count. */
 export const DEBT_CATEGORY_ID = "debt_payment";
 
 export function allCategories(state: Pick<AppState, "settings">): Category[] {
@@ -38,5 +34,4 @@ export function categoryName(state: Pick<AppState, "settings">, id: string): str
 }
 
 export const PAYMENT_METHODS = ["เงินสด", "โอนเงิน", "บัตรเครดิต", "PromptPay", "SPayLater", "อื่น ๆ", "TrueWallet"];
-/** Payment method of transactions logged from LINE. */
 export const LINE_DEFAULT_PAYMENT_METHOD = "TrueWallet";

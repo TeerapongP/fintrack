@@ -2,20 +2,14 @@ export type AdminRow = Record<string, unknown>;
 type DbError = { message: string; code?: string };
 
 interface Options {
-  /** Selects on these tables fail with this error (a database problem). */
   selectErrors?: Record<string, DbError>;
-  /** Deletes on these tables fail silently-looking like a dead connection: the error is returned and nothing is removed. */
   deleteErrors?: Record<string, DbError>;
-  /** Updates on these tables fail with this error and change nothing. */
   updateErrors?: Record<string, DbError>;
-  /** Called before an insert into the table runs; the insert waits for the returned promise (a slow database call). */
   beforeInsert?: Record<string, () => Promise<void>>;
 }
 
-/** Primary keys of the tables the webhook inserts into. */
 const PRIMARY_KEYS: Record<string, string[]> = { line_processed_messages: ["user_id", "message_id"] };
 
-/** In-memory stand-in for the service-role client the webhook uses: filters, conditional updates and unique inserts. */
 export function fakeAdmin(seed: Record<string, AdminRow[]> = {}, options: Options = {}) {
   const tables = new Map<string, AdminRow[]>(Object.entries(seed).map(([name, rows]) => [name, rows.map((r) => ({ ...r }))]));
   const rpcCalls: { fn: string; args: unknown }[] = [];

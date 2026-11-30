@@ -11,10 +11,9 @@ test("h1. [T] simulator selection list, summary bar, themed scrollbars, Cash Flo
   await openApp(page);
   await go(page, "Simulator");
   const fixture = createNov2026State(new Date("2026-11-24T00:00:00Z"));
-  // "relief" is the monthly burden removed from NEXT month on (December): an installment only counts when one is still due then
   const debts = fixture.debts.map((d) => ({ name: d.name, monthly: d.remainingInstallments >= 2 ? d.monthlyPaymentSatang : 0, cost: d.monthlyPaymentSatang * d.remainingInstallments }));
   const totalCost = debts.reduce((a, d) => a + d.cost, 0);
-  expect(totalCost).toBe(4802760); // the fixture and the owner's 48,027.60 agree
+  expect(totalCost).toBe(4802760);
 
   const list = page.locator("ul.overflow-y-auto").first();
   const rows = list.locator("li");
@@ -23,11 +22,9 @@ test("h1. [T] simulator selection list, summary bar, themed scrollbars, Cash Flo
   await expect(summary).toContainText("เลือก 17/17 รายการ");
   await expect(summary).toContainText("฿48,027.60");
 
-  // UI balances equal fixture monthly x remaining
   const uiAmounts = (await rows.locator("span.num").allTextContents()).map(money).sort((a, b) => a - b);
   expect(uiAmounts).toEqual(debts.map((d) => d.cost).sort((a, b) => a - b));
 
-  // checkbox accent + selected row style
   const firstBox = rows.first().getByRole("checkbox");
   const accent = await rgbOf(firstBox, "accentColor");
   test.info().annotations.push({ type: "checkbox-accent", description: JSON.stringify(accent) });
@@ -57,7 +54,6 @@ test("h1. [T] simulator selection list, summary bar, themed scrollbars, Cash Flo
   }
   await setTheme(page, "light");
 
-  // Cash Flow Optimization for 5,000: compare with brute force
   await page.getByLabel("กลยุทธ์").selectOption("cashflow");
   await page.getByLabel("เงินก้อนที่มีสำหรับปิดหนี้ (บาท)").fill("5000");
   await page.getByLabel("เงินสำรองขั้นต่ำที่ต้องรักษา (บาท)").fill("0");
@@ -143,7 +139,6 @@ test("i. settings: budget add/delete, custom category, import round-trip, reset 
   await shot(page, "i-settings", "03-custom-category");
   expect((await storedState(page)).settings.customCategories.map((c: { name: string }) => c.name)).toContain("e2e-cat");
 
-  // export -> change -> import same file
   fs.mkdirSync(path.join(EV, "i-settings"), { recursive: true });
   const dl = page.waitForEvent("download");
   await page.getByRole("button", { name: "ส่งออก JSON", exact: true }).click();
@@ -164,7 +159,6 @@ test("i. settings: budget add/delete, custom category, import round-trip, reset 
   expect(after.debts.length).toBe(exportedState.debts?.length ?? after.debts.length);
   await shot(page, "i-settings", "05-after-import");
 
-  // reset needs the modal and leads to the EMPTY state
   await page.getByRole("button", { name: "รีเซ็ตข้อมูล", exact: true }).click();
   const modal = page.getByRole("dialog", { name: "รีเซ็ตข้อมูล", exact: true });
   await shot(page, "i-settings", "06-reset-modal");

@@ -15,19 +15,16 @@ const COMMANDS: Record<string, TxType> = { ใช้: "expense", รายจ่
 
 const USAGE = "พิมพ์: ใช้ <หมวด> <ยอด> [โน้ต] เช่น ใช้ อาหาร 65 / รายรับ <หมวด> <ยอด> เช่น รายรับ โบนัส 5000 (ใส่ เมื่อวาน หลังคำสั่งเพื่อลงวันที่เมื่อวาน)";
 
-/** Meals and shops that mean food. Add a word here to teach the bot one more. */
 const FOOD_WORDS = [
   "อาหาร", "ร้านอาหาร", "ข้าว", "ซื้อข้าว", "กินข้าว", "ข้าวมันไก่", "ก๋วยเตี๋ยว", "ส้มตำ", "หมูกระทะ", "กาแฟ", "ชานม", "ขนม",
   "เซเว่น", "เซเว่นอีเลฟเว่น", "7-11", "7eleven", "แมค", "kfc", "cp food world", "food world", "s&p", "santa fe", "สเต็ก",
 ];
 
-/** A first or last word that picks the payment method; everything else is paid with the TrueWallet default. */
 const PAYMENT_WORDS: Record<string, string> = {
   โอน: "โอนเงิน", พร้อมเพย์: "PromptPay", promptpay: "PromptPay", เงินสด: "เงินสด", เครดิต: "บัตรเครดิต", บัตร: "บัตรเครดิต",
   spaylater: "SPayLater", ทรู: "TrueWallet", truewallet: "TrueWallet",
 };
 
-/** Short everyday words that point at a default category id; a category's own name always wins over these. */
 const ALIASES: Record<string, string> = {
   ...Object.fromEntries(FOOD_WORDS.map((word) => [word, "food"])),
   น้ำมัน: "fuel", เติมน้ำมัน: "fuel",
@@ -42,7 +39,6 @@ const ALIASES: Record<string, string> = {
 const fits = (category: Category, type: TxType): boolean => category.type === type || category.type === "both";
 const wordKey = (word: string): string => word.trim().toLowerCase();
 
-/** The category a word names (by category name, then by alias), or null when the word is not known for this type. */
 export function findLogCategory(state: Pick<AppState, "settings">, word: string, type: TxType): Category | null {
   const key = wordKey(word);
   const usable = allCategories(state).filter((c) => fits(c, type));
@@ -52,7 +48,6 @@ export function findLogCategory(state: Pick<AppState, "settings">, word: string,
   return usable.find((c) => c.id === aliasId) ?? null;
 }
 
-/** `ใช้ อาหาร 65`, `ใช้ เมื่อวาน กาแฟ 55 ร้านหน้าปากซอย`, `รายรับ โบนัส 5000`; null when the message is not a log command. */
 export function parseLogCommand(text: string): LineCommand | null {
   const tokens = text.split(" ").filter(Boolean);
   const type = COMMANDS[tokens[0] ?? ""];
@@ -63,7 +58,6 @@ export function parseLogCommand(text: string): LineCommand | null {
   const invalid = (reply: string): LineCommand => ({ kind: "invalid", reply });
   if (rest.length === 0) return invalid(`ไม่พบหมวด/ชื่อรายการ ${USAGE}`);
 
-  // "ใช้ โอน อาหาร 65" / "ใช้ อาหาร 65 โอน": a payment word only counts when a category word and the amount remain.
   let paymentMethod: string | undefined;
   if (PAYMENT_WORDS[wordKey(rest[0])] && rest.length > 1 && !AMOUNT_TOKEN.test(rest[1])) {
     paymentMethod = PAYMENT_WORDS[wordKey(rest[0])];
@@ -91,7 +85,6 @@ export function parseLogCommand(text: string): LineCommand | null {
   return { kind: "log_transaction", txType: type, word: rest.slice(0, amountAt).join(" "), amountSatang, note, yesterday, ...(paymentMethod ? { paymentMethod } : {}) };
 }
 
-/** The calendar date before `date` ("YYYY-MM-DD"), by pure UTC calendar math. */
 function previousDay(date: string): string {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);

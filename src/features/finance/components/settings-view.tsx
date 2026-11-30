@@ -307,7 +307,6 @@ function DataSection({ state }: { state: AppState }) {
   const stamp = bangkokToday();
   const exportJsonFile = (prefix: string) => downloadFile(`${prefix}-${stamp}.json`, exportJson(state), "application/json");
 
-  /** Success is announced only once the first save finished (in cloud mode: the database accepted it); the store toasts a failure itself. */
   async function applyImport(next: AppState) {
     if (await store.replaceState(next)) store.toast("success", "นำเข้าข้อมูลแล้ว");
   }

@@ -85,7 +85,6 @@ describe("debt payments", () => {
     const undone = undoPayment(paid.state, paid.payment.id, NOW.toISOString());
     if (!undone.ok) throw new Error("setup");
     expect(debtBalance(pn1, undone.state.payments)).toBe(toSatang("5315"));
-    // and the installment can be paid again
     expect(markInstallmentPaid(undone.state, pn1.id, NOV, NOW.toISOString()).ok).toBe(true);
   });
 
@@ -94,7 +93,6 @@ describe("debt payments", () => {
     if (!r.ok) throw new Error("setup");
     expect(debtBalance(pn1, r.state.payments)).toBe(0);
     expect(totalDebtBalance(r.state, { shortTermOnly: true })).toBe(toSatang("48027.60") - toSatang("5315"));
-    // November cash-out for that debt is the payoff amount, later months are zero
     expect(totalDebtOutflow(r.state, "2026-12")).toBe(totalDebtOutflow(base, "2026-12") - toSatang("1063"));
   });
 
@@ -117,12 +115,11 @@ describe("forecast", () => {
   });
 
   it("should stop generating installments once each debt ends", () => {
-    // PN-008 (2 left) ends Dec; SPayLater is Nov only; PN-003..006 end Feb; PN-001/2/7 end Mar
     expect(rows[0].spaylater).toBe(toSatang("3219.92"));
     expect(rows[1].spaylater).toBe(0);
     expect(rows[0].paynext).toBe(toSatang("5483.86"));
     expect(rows[2].paynext).toBe(toSatang("5483.86") - toSatang("515"));
-    expect(rows[5].paynext).toBe(0); // after March, only April+ ... all PayNext done
+    expect(rows[5].paynext).toBe(0);
   });
 
   it("should reach zero debt and then expense equals fixed + living only", () => {

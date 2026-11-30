@@ -14,7 +14,6 @@ export interface Insight {
 
 const dayNumber = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86_400_000;
 
-/** Days from `today` to the next occurrence of a due day (this month, else next month; short months clamp). */
 export function daysUntilNextDue(dueDay: number, today: string): number {
   const thisMonth = monthOf(today);
   const candidate = dateInMonth(thisMonth, dueDay);
@@ -22,7 +21,6 @@ export function daysUntilNextDue(dueDay: number, today: string): number {
   return dayNumber(next) - dayNumber(today);
 }
 
-/** Rule-based insights. Every sentence is built from numbers computed from the user's data. */
 export function buildInsights(state: AppState, month: MonthKey, currentMonth: MonthKey, forecast: ForecastRow[], today: string = bangkokToday()): Insight[] {
   const out: Insight[] = [];
   const s = monthSummary(state, month);

@@ -14,7 +14,6 @@ export interface CalendarEvent {
   amountSatang: Satang | null;
 }
 
-/** Something that belongs on the calendar but has no due day yet. The app never guesses one. */
 export interface UnknownDay {
   id: string;
   label: string;
@@ -23,7 +22,6 @@ export interface UnknownDay {
 
 const dayOf = (isoDate: string): number => Number(isoDate.slice(8, 10));
 
-/** Everything dated in `month`, sorted by day, and everything that still needs a due day. A due day past the month end clamps to its last day. */
 export function buildCalendarEvents(state: AppState, month: MonthKey): { events: CalendarEvent[]; unknown: UnknownDay[] } {
   const found: CalendarEvent[] = [];
   const missing: UnknownDay[] = [];

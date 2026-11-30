@@ -17,7 +17,6 @@
   --danger: #b91c1c;
   --danger-foreground: #ffffff;
   --warn: #b45309;
-  /* Text-only tokens: >= 4.5:1 on surface, surface-2 and their tinted badge backgrounds. */
   --accent-text: #047857;
   --danger-text: #b91c1c;
   --warn-text: #92400e;

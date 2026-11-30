@@ -44,7 +44,6 @@ describe("saveState deleting a parent that has a child created elsewhere", () =>
       receivableRepayments: [{ ...before.receivableRepayments[0], id: P1.toUpperCase(), receivableId: upperR }],
     };
     const db = fakeSupabase();
-    // The database holds the repayment under its lower-case id; the test client matches the parent column as typed.
     db.seed("receivables", [{ id: upperR, user_id: USER, person: "เปา", description: "", principal_satang: 650000, lent_on: "2026-01-01", due_date: null, created_at: "2026-01-01T00:00:00Z" }]);
     db.seed("receivable_repayments", [
       { id: P1, user_id: USER, receivable_id: upperR, amount_satang: 50000, received_on: "2026-02-01", note: "", voided_at: null, source: "web", line_message_id: null },

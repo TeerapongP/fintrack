@@ -1,5 +1,3 @@
-/** Pure text-mask helpers for the DateInput / TimeInput / MonthInput fields. */
-
 function maskSegments(raw: string, previous: string, limits: number[], separator: string): string {
   const allowed = new RegExp(`[^\\d${separator}]`, "g");
   const cleaned = raw.replace(allowed, "");
@@ -22,14 +20,10 @@ function maskSegments(raw: string, previous: string, limits: number[], separator
   return last >= 0 && parts[last].length === limits[last] && parts.length < limits.length ? out + separator : out;
 }
 
-/** Auto-inserts "/" while typing dd/MM/yyyy. */
 export const maskDate = (raw: string, previous: string) => maskSegments(raw, previous, [2, 2, 4], "/");
-/** Auto-inserts "/" while typing MM/yyyy. */
 export const maskMonth = (raw: string, previous: string) => maskSegments(raw, previous, [2, 4], "/");
-/** Auto-inserts ":" while typing HH:mm. */
 export const maskTime = (raw: string, previous: string) => maskSegments(raw, previous, [2, 2], ":");
 
-/** 24h "H:mm" / "HH:mm" -> zero-padded "HH:mm", or null. */
 export function parseTime(text: string): string | null {
   const match = text.trim().match(/^(\d{1,2}):(\d{2})$/);
   if (!match) return null;

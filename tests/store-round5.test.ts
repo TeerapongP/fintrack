@@ -107,7 +107,6 @@ describe("import in cloud mode", () => {
     const next = createNov2026State(NOW);
     const epoch = store.getState().replaceEpoch;
     const pending = store.getState().replaceState(next);
-    // Cloud mode regenerates every id once before saving, so the screen holds the same data under new ids.
     const shown = store.getState().state;
     expect(shown.debts.map((d) => d.code)).toEqual(next.debts.map((d) => d.code));
     expect(shown.debts.some((d) => next.debts.some((n) => n.id === d.id))).toBe(false);

@@ -3,10 +3,8 @@ import { createNov2026State } from "../tests/fixtures/nov-2026";
 
 const STORAGE_KEY = "fintrack:v1";
 
-/** The app starts empty, so specs that need data preload the Nov 2026 fixture in the persist format. */
 async function preloadNov2026(page: Page) {
   const payload = JSON.stringify({ state: { state: createNov2026State(new Date("2026-11-24T00:00:00Z")) }, version: 1 });
-  // Only when nothing is stored yet, so reloads inside a test keep the user's edits.
   await page.addInitScript(
     ([key, value]) => {
       if (!window.localStorage.getItem(key)) window.localStorage.setItem(key, value);
@@ -15,10 +13,8 @@ async function preloadNov2026(page: Page) {
   );
 }
 
-/** Every spec assumes this "now" (Bangkok, Nov 2026), so the real date never changes which month the app opens on. */
 export const E2E_NOW = new Date("2026-11-24T10:00:00+07:00");
 
-/** `clock: false` opts out and uses the real clock. The fixed time is installed on the context, so every page opened in it (a second tab included) inherits it. */
 export async function openApp(page: Page, path = "/", opts: { empty?: boolean; clock?: boolean } = {}) {
   if (opts.clock !== false) await page.context().clock.setFixedTime(E2E_NOW);
   if (!opts.empty) await preloadNov2026(page);

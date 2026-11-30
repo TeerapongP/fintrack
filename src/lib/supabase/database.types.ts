@@ -56,7 +56,6 @@ type DebtRow = {
   apr_percent: number | string | null;
   allow_partial: boolean;
   short_term: boolean;
-  /** Optional so rows read before migration 20261124000900 still type-check; the mapper treats a missing value as false. */
   paid_on_behalf?: boolean;
   created_at: string;
 };
@@ -116,7 +115,6 @@ type LineProcessedMessageRow = {
   user_id: string;
   message_id: string;
   processed_at: string;
-  /** Set right before the command is saved; a claim with this set is never taken over. */
   save_started_at: string | null;
 };
 
@@ -168,7 +166,6 @@ export type Database = {
         Returns: number;
       };
       release_link_attempt: { Args: { p_line_user_id: string }; Returns: undefined };
-      /** Deprecated and unused by the app: import, reset and upload use the normal diff save. */
       replace_all_state: { Args: { payload: Json }; Returns: undefined };
       issue_link_code: { Args: { p_code: string; p_expires_at: string }; Returns: undefined };
     };

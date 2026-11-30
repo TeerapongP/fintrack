@@ -14,7 +14,6 @@ import { CHART, PIE_COLORS, tooltipStyle } from "./chart-theme";
 import { OnboardingCard } from "./onboarding-card";
 import { useFinance } from "./hooks";
 
-/** Chart values stay in satang; only axis labels are shown as whole baht. */
 const axisFmt = (satang: number) => {
   const baht = Math.trunc(satang / 100);
   return Math.abs(baht) >= 1000 ? `${Math.round(baht / 1000)}k` : String(baht);

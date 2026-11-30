@@ -16,7 +16,6 @@ export function NextStepsLinks() {
   );
 }
 
-/** First-run setup shown on Overview while the account has no data at all. */
 export function OnboardingCard({ currentMonth, hasSalary }: { currentMonth: string; hasSalary: boolean }) {
   const updateSettings = useStore((s) => s.updateSettings);
   const toast = useStore((s) => s.toast);

@@ -123,7 +123,6 @@ describe("buildDebtOverview group progress", () => {
   });
 
   it("should weight progress by monthly amount when a group mixes debts", () => {
-    // 1000/mo: 5 of 10 paid; 3000/mo: 1 of 10 paid -> (5*1000 + 1*3000) / (10*1000 + 10*3000) = 20%
     const [progress] = progressOf([withTotal(debt("a", "PayNext", 1000, 5), 10), withTotal(debt("b", "PayNext", 3000, 9), 10)]);
     expect(progress).toBeCloseTo(20, 6);
   });

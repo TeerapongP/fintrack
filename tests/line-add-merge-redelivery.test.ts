@@ -40,7 +40,6 @@ describe("raising a principal over LINE is applied exactly once", () => {
     process.env.LINE_CHANNEL_ACCESS_TOKEN = "access-token";
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     vi.setSystemTime(NOW);
-    // The loaded state never changes, as if every request read the database before the first save: a re-applied command would show.
     holder.loadState.mockReset().mockImplementation(async () => owing());
     holder.saveState.mockReset().mockResolvedValue(undefined);
     holder.admin = fakeAdmin({ user_settings: [{ user_id: "user-1", line_user_id: "line-user" }] }).client;

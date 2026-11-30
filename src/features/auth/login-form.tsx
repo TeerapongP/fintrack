@@ -34,7 +34,6 @@ export function LoginForm({ configured, authFailed = false }: { configured: bool
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  /** Full navigation so the store is re-created against the signed-in (cloud) backend. */
   function goHome() {
     window.location.assign(new URL("/", window.location.href));
   }

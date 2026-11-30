@@ -11,7 +11,6 @@ const P3 = "10000000-0000-4000-8000-000000000003";
 
 const sat = (baht: number) => Math.round(baht * 100);
 
-/** เปา: #1 6,500 no due date no repayments; #2 34,600 fully repaid, due 30/11/2026; #3 3,416.50 due 31/12/2026. Plus ต้น. "Today" is 24/11/2026. */
 function seed() {
   const base = createNov2026State(new Date("2026-11-24T00:00:00Z"));
   const r = (id: string, person: string, description: string, baht: number, lentOn: string, dueDate: string | null) => ({
@@ -95,14 +94,12 @@ test("[M] edit #1: set a due date, chips unchanged, persists, shows on the calen
   await shot(page, FLOW, "04-saved-toast-card-due");
   await expect.poll(() => dueDateInState(page, P1)).toBe("2026-12-31");
 
-  // Persists across a reload (the init script does not overwrite an existing key).
   await page.reload();
   await expect(page.getByTestId("month-label")).toBeVisible();
   await expect(cardOf(page, "ค่าข้าว")).toContainText("กำหนด 31/12/2026");
   expect(await dueDateInState(page, P1)).toBe("2026-12-31");
   await shot(page, FLOW, "05-after-reload");
 
-  // Calendar: December has the event on the 31st and November does not have it as unknown.
   await page.goto("/calendar");
   await expect(page.getByTestId("month-label")).toBeVisible();
   const unknownCard = page.locator("div.rounded-xl").filter({ hasText: "ยังไม่ระบุวันครบกำหนด" }).last();
@@ -111,7 +108,7 @@ test("[M] edit #1: set a due date, chips unchanged, persists, shows on the calen
   await page.getByRole("main").getByRole("button", { name: "เดือนถัดไป" }).click();
   await expect(page.getByTestId("month-label")).toContainText("ธันวาคม");
   const day31 = page.getByRole("button", { name: /^วันที่ 31 มี 2 รายการ/ });
-  await expect(day31).toBeVisible(); // #1 (new) and #3 both fall on 31/12
+  await expect(day31).toBeVisible();
   await day31.click();
   await expect(page.getByText("วันที่ 31/12/2026", { exact: true })).toBeVisible();
   const events = page.locator("div.rounded-xl").filter({ hasText: "วันที่ 31/12/2026" }).last();
@@ -121,7 +118,6 @@ test("[M] edit #1: set a due date, chips unchanged, persists, shows on the calen
   await noHorizontalOverflow(page);
   await shot(page, FLOW, "06-calendar-december-31");
 
-  // Back on the receivables page: clear the due date; #1 returns to the unknown list.
   await page.goto("/receivables");
   await expect(page.getByTestId("month-label")).toBeVisible();
   const again = await openEdit(page, "ค่าข้าว");
@@ -145,7 +141,6 @@ test("[M] edit #1: set a due date, chips unchanged, persists, shows on the calen
 test("[M] validation: principal below repaid on #2 and due before lent date keep the modal open with field errors", async ({ page }) => {
   await open(page, "/receivables");
 
-  // #2 is fully repaid (34,600): lowering by one satang is rejected on the amount field.
   const dialog2 = await openEdit(page, "ค่าเทอม");
   await dialog2.getByLabel("ยอดที่ให้ยืม (บาท)").fill("34599.99");
   await dialog2.getByRole("button", { name: "บันทึก", exact: true }).click();
@@ -153,14 +148,11 @@ test("[M] validation: principal below repaid on #2 and due before lent date keep
   await expect(dialog2.getByText("ยอดที่ให้ยืมต้องไม่ต่ำกว่ายอดที่ได้รับคืนแล้ว ฿34,600.00")).toBeVisible();
   await noHorizontalOverflow(page);
   await shot(page, FLOW, "10-principal-below-repaid-error");
-  // Nothing was written.
   expect((await storedState(page)).receivables.find((x: { id: string }) => x.id === P2).principalSatang).toBe(sat(34600));
-  // Exactly the repaid amount is fine; raising works too.
   await dialog2.getByLabel("ยอดที่ให้ยืม (บาท)").fill("34600");
   await dialog2.getByRole("button", { name: "บันทึก", exact: true }).click();
   await expect(dialog2).toBeHidden();
 
-  // Due date before the lent date (#1 lent 01/09/2026).
   const dialog1 = await openEdit(page, "ค่าข้าว");
   await typeDate(dialog1.getByLabel("กำหนดคืน"), "31082026");
   await dialog1.getByRole("button", { name: "บันทึก", exact: true }).click();
@@ -170,13 +162,11 @@ test("[M] validation: principal below repaid on #2 and due before lent date keep
   await noHorizontalOverflow(page);
   await shot(page, FLOW, "11-due-before-lent-error");
 
-  // Fix it: equal to the lent date is accepted.
   await typeDate(dialog1.getByLabel("กำหนดคืน"), "01092026");
   await dialog1.getByRole("button", { name: "บันทึก", exact: true }).click();
   await expect(dialog1).toBeHidden();
   await expect(cardOf(page, "ค่าข้าว")).toContainText("กำหนด 01/09/2026");
 
-  // Zero and garbage amounts show the amount error and keep the modal open; an invalid date shows the date error.
   const dialog3 = await openEdit(page, "ค่าเดินทาง");
   await dialog3.getByLabel("ยอดที่ให้ยืม (บาท)").fill("0");
   await dialog3.getByRole("button", { name: "บันทึก", exact: true }).click();

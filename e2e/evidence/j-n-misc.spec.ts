@@ -7,14 +7,13 @@ test("j. [M] calendar grid, dd/MM/yyyy labels, unknown due dates are listed not 
   await go(page, "Calendar");
   await expect(page.getByRole("heading", { name: "ปฏิทินการเงิน" })).toBeVisible();
   const days = page.getByRole("button", { name: /^วันที่ \d+/ });
-  await expect(days).toHaveCount(30); // November
+  await expect(days).toHaveCount(30);
   await expect(page.getByText(/^วันที่ \d{2}\/\d{2}\/\d{4}$/).first()).toBeVisible();
   await expect(page.getByText("ยังไม่ระบุวันครบกำหนด", { exact: true })).toBeVisible();
   const unknown = card(page, "ยังไม่ระบุวันครบกำหนด");
   await expect(unknown).toContainText("PayNext PN-001");
   await expect(unknown.locator("li")).toHaveCount(await unknown.locator("li").count());
   expect(await unknown.locator("li").count()).toBeGreaterThanOrEqual(17);
-  // no debt event is invented on the grid: debts have no due day so no day cell reports a debt
   const labelled = await days.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")!).filter((l) => l.includes("มี")));
   test.info().annotations.push({ type: "days-with-events", description: JSON.stringify(labelled) });
   expect(await bodyText(page)).not.toMatch(/PayNext PN-001[^\n]*\n?[^\n]*ทุกวันที่/);
@@ -48,12 +47,11 @@ test("k2. debt-free goal in the empty state shows ยังไม่เริ่
   const body = await bodyText(page);
   test.info().annotations.push({ type: "empty-goals-text", description: body.slice(0, 600) });
   await shot(page, "k-goals", "02-empty-state-goals");
-  await expect(page.getByText("สำเร็จ", { exact: true })).toHaveCount(0); // the badge
+  await expect(page.getByText("สำเร็จ", { exact: true })).toHaveCount(0);
   expect(body).not.toContain("สำเร็จแล้ว");
   if (!body.includes("ยังไม่มีเป้าหมาย")) {
     await expect(page.getByText("ยังไม่เริ่ม").first()).toBeVisible();
   } else {
-    // no debt-free goal exists yet: add the default is not offered, so record that the empty state has no goals
     test.info().annotations.push({ type: "note", description: "empty state has no goals at all, so no debt-free card to show" });
   }
 });
@@ -89,7 +87,6 @@ test("l. [M] accessibility smoke: tab order, modal focus trap, accessible names"
   expect(joined).toMatch(/Mark as Paid/);
   await shot(page, "l-a11y", "01-focus-after-tabbing");
 
-  // modal traps Tab
   await page.getByRole("button", { name: "เพิ่มหนี้", exact: true }).first().click();
   const dialog = page.getByRole("dialog", { name: "เพิ่มหนี้" });
   for (let i = 0; i < 40; i++) {
@@ -102,7 +99,6 @@ test("l. [M] accessibility smoke: tab order, modal focus trap, accessible names"
   }
   expect(await dialog.getAttribute("aria-modal")).toBe("true");
   await shot(page, "l-a11y", "02-modal-open-focus-trapped");
-  // getByLabel for every field
   for (const label of ["รหัส", "ประเภท", "ชื่อรายการ", "ผู้ให้บริการ", "ค่างวด/เดือน (บาท)", "งวดที่เหลือ", "งวดทั้งหมด (ถ้ามี)", "งวดแรกที่ยังค้าง", "วันครบกำหนด (1-31)", "APR % (ถ้าทราบ)"]) {
     await expect(dialog.getByLabel(label, { exact: true }), label).toHaveCount(1);
   }
@@ -110,7 +106,6 @@ test("l. [M] accessibility smoke: tab order, modal focus trap, accessible names"
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 
-  // every page, document-level checks
   const problems: string[] = [];
   for (const route of ROUTES) {
     await page.goto(route);
@@ -144,7 +139,6 @@ test("m. [M][T] every route renders in both themes without console errors or hyd
       await shot(page, "m-routes", `route${route === "/" ? "-overview" : route.replace("/", "-")}`, theme);
     }
   }
-  // the global `problems` fixture fails this test on any console error/warning or pageerror
 });
 
 test("n. cross-tab adopt and reload persistence on a fresh context", async ({ browser, page }, testInfo) => {
@@ -167,11 +161,9 @@ test("n. cross-tab adopt and reload persistence on a fresh context", async ({ br
   await expect(page.getByRole("listitem").filter({ hasText: "e2e-cross-tab" })).toHaveCount(1);
   await shot(page, "n-cross-tab", "01-tab-A-after-add");
 
-  // tab B adopts without reload
   await expect(tabB.getByRole("listitem").filter({ hasText: "e2e-cross-tab" })).toHaveCount(1, { timeout: 8000 });
   await tabB.screenshot({ path: `evidence/n-cross-tab/02-tab-B-adopted-${testInfo.project.name}.png`, fullPage: true });
 
-  // fresh context from saved storage
   const saved = await ctx.storageState();
   const fresh = await browser.newContext({ storageState: saved });
   await fresh.clock.setFixedTime(E2E_NOW);
@@ -183,7 +175,6 @@ test("n. cross-tab adopt and reload persistence on a fresh context", async ({ br
   await p3.screenshot({ path: `evidence/n-cross-tab/03-fresh-context-persisted-${testInfo.project.name}.png`, fullPage: true });
   await fresh.close();
 
-  // delete in tab B, tab A adopts
   await tabB.getByRole("listitem").filter({ hasText: "e2e-cross-tab" }).getByRole("button", { name: "ลบ", exact: true }).click();
   await tabB.getByRole("dialog", { name: "ลบรายการ" }).getByRole("button", { name: "ลบ", exact: true }).click();
   await page.getByLabel("ช่วงเวลา").selectOption("all");

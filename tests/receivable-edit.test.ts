@@ -195,7 +195,6 @@ describe("persistence against rows the tab never saw", () => {
     await saveState(db.client, USER, null, tab);
     await withLineRepayment(db, tab);
     lineSeen = toSatang("400") + unseen.amountSatang;
-    // The tab only knows 400 repaid, so it allows 500; the cloud holds 700 repaid.
     const lowered = ok(updateReceivable(tab, R1, { principalSatang: toSatang("500") }, TODAY)).state;
     const after = { ...lowered, settings: { ...lowered.settings, minReserveSatang: 4242 } };
     const error = (await saveState(db.client, USER, tab, after).catch((e: unknown) => e)) as SaveFailedError;

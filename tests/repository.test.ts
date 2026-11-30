@@ -10,7 +10,6 @@ const NOW = new Date("2026-11-24T00:00:00Z");
 type Row = Record<string, unknown> & { id?: string };
 type Failure = { op: "upsert" | "delete" | "select"; table?: string };
 
-/** An in-memory stand-in for the slice of supabase-js the repository uses,  */
 function fakeDb() {
   const tables = new Map<string, Map<string, Row>>();
   const calls: { op: string; table: string; arg?: unknown }[] = [];
@@ -45,7 +44,6 @@ function fakeDb() {
       delete: () => ({
         eq: (_col: string, value: string) => {
           calls.push({ op: "delete", table: name, arg: value });
-          // `delete().eq()` alone deletes every row of the user, but only when awaited: chaining `.in()` must not run it.
           const deleteAll = async () => {
             if (shouldFail("delete", name)) return err("delete failed");
             for (const [key, row] of table(name)) if (row.user_id === value) table(name).delete(key);
@@ -94,7 +92,6 @@ function fakeDb() {
     failWith: (f: Failure | null) => { failure = f; },
     ids: (name: string) => [...table(name).keys()].sort(),
     seed(state: AppState) {
-      // what a previous successful save leaves behind
       return saveState(client as never, USER, null, state);
     },
   };
@@ -148,7 +145,6 @@ describe("saveState", () => {
   });
 
   const foreignRows = (db: ReturnType<typeof fakeDb>, full: AppState) => {
-    // rows another device or LINE created after this tab loaded: this session never saw them
     db.table("debts").set("ffffffff-0000-4000-8000-000000000001", {
       id: "ffffffff-0000-4000-8000-000000000001", user_id: USER, code: "LINE-NEW", name: "x", provider: "x",
     });

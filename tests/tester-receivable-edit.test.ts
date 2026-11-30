@@ -15,10 +15,6 @@ import type { AppState, Receivable } from "@/features/finance/domain/types";
 import { applyLineCommand, parseLineMessage } from "@/features/line/commands";
 import { createNov2026State } from "./fixtures/nov-2026";
 
-/**
- * Black-box scenario: เปา has three lumps (#1 no due date, #2 fully repaid, #3 due 31/12/2026) and ต้น has one.
- * Written from the feature spec, not from the implementation.
- */
 const TODAY = "2026-11-30";
 const NOW = "2026-11-30T10:00";
 const P1 = "10000000-0000-4000-8000-000000000001";

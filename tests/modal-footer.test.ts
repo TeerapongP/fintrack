@@ -34,7 +34,6 @@ describe("modal footers", () => {
   it("should use MODAL_FOOTER for the footer of every two-button Modal", () => {
     const missing = COMPONENT_FILES.filter((file) => {
       const source = readFileSync(file, "utf8");
-      // A file that renders a <Modal that has cancel/save style buttons must take its footer from MODAL_FOOTER.
       return /<Modal\b/.test(source) && /<Button[^>]*>(?:ยกเลิก|ปิด)<\/Button>/.test(source) && !source.includes("MODAL_FOOTER");
     });
     expect(missing.map((file) => file.slice(ROOT.length + 1)), "two-button dialogs must use MODAL_FOOTER").toEqual([]);

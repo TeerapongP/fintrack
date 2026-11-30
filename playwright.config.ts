@@ -13,7 +13,6 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    // Evidence specs run from playwright.evidence.config.ts (desktop and mobile projects, videos, screenshots).
     { name: "chromium", testIgnore: [/mobile\.spec\.ts/, /evidence\//], use: { ...devices["Desktop Chrome"] } },
     {
       name: "mobile",

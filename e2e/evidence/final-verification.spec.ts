@@ -14,7 +14,6 @@ async function expectNoPageOverflow(page: Page, tag: string) {
   expect(scroll, `${tag}: scrollWidth ${scroll} must not exceed ${client}`).toBeLessThanOrEqual(client);
 }
 
-/** Patch the persisted state, then reload so the store rehydrates it. */
 async function patchState(page: Page, patch: string) {
   await page.evaluate((src) => {
     const raw = JSON.parse(localStorage.getItem("fintrack:v1")!);
@@ -29,7 +28,6 @@ async function patchState(page: Page, patch: string) {
 const expense = (id: string, amountSatang: number, categoryId: string, day: string) =>
   `{ id: "${id}", type: "expense", amountSatang: ${amountSatang}, occurredAt: "2026-11-${day}T12:00", categoryId: "${categoryId}", paymentMethod: "cash", note: "", tags: [], recurrence: "none", recurrenceUntil: null, source: "web" }`;
 
-// ---------------------------------------------------------------- D1
 test("D1 calendar with an 80-char name has no horizontal overflow at 375", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await openApp(page);
@@ -53,7 +51,6 @@ test("D1 calendar with an 80-char name has no horizontal overflow at 375", async
   }
 });
 
-// ---------------------------------------------------------------- D2
 async function popoverChecks(page: Page, dialog: Locator, opener: string, tag: string, width: number) {
   await dialog.getByRole("button", { name: opener }).click();
   const popover = page.getByRole("group", { name: "ปฏิทิน" });
@@ -114,7 +111,6 @@ test("D2 desktop: popover with the date field near the right edge stays inside t
   await page.keyboard.press("Escape");
   if (await dialog.isVisible()) await dialog.getByRole("button", { name: "ยกเลิก", exact: true }).click();
 
-  // Squeeze the window so the dialog's date field sits against the right edge, plus the receivables due date field.
   for (const w of [700, 900]) {
     await page.setViewportSize({ width: w, height: 800 });
     await page.getByRole("button", { name: "เพิ่มรายการ", exact: true }).first().click();
@@ -135,7 +131,6 @@ test("D2 desktop: popover with the date field near the right edge stays inside t
   await shot(page, FLOW, "d2-popover-receivable-due-desktop");
 });
 
-// ---------------------------------------------------------------- D3
 test("D3 Goals header button is one line at 375 and 320", async ({ page }) => {
   for (const width of [375, 320]) {
     await page.setViewportSize({ width, height: 812 });
@@ -154,7 +149,6 @@ test("D3 Goals header button is one line at 375 and 320", async ({ page }) => {
   }
 });
 
-// ---------------------------------------------------------------- D4
 test("[M] D4 big negative amounts keep the minus attached to the number (mobile project = real 375, no scrollbar)", async ({ page }) => {
   await openApp(page);
   await patchState(page, `state.transactions.push(${expense("t-big", 9876543210, "food", "20")}, ${expense("t-big2", 1234567890, "shopping", "21")});`);
@@ -197,7 +191,6 @@ test("[M] D4 big negative amounts keep the minus attached to the number (mobile 
   }
 });
 
-// ---------------------------------------------------------------- D5
 test("D5 debts card actions at 375: the trash button is not alone on a line", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await openApp(page, "/debts");
@@ -226,7 +219,6 @@ test("D5 debts card actions at 375: the trash button is not alone on a line", as
   }
 });
 
-// ---------------------------------------------------------------- migration-style ConfirmModal
 for (const width of [320, 375]) {
   test(`ConfirmModal with long migration labels at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
@@ -253,9 +245,7 @@ for (const width of [320, 375]) {
   });
 }
 
-// ---------------------------------------------------------------- (a) pie
 test("[M] Overview Expense Breakdown pie is a full pie once the animation has finished", async ({ page }) => {
-  // Real clock on purpose: a frozen Date (setFixedTime) stalls Recharts' animation at frame 0 and every chart stays blank.
   await openApp(page, "/", { clock: false });
   await patchState(
     page,
@@ -270,7 +260,6 @@ test("[M] Overview Expense Breakdown pie is a full pie once the animation has fi
     await page.waitForTimeout(2500);
     const sectors = card.locator(".recharts-pie-sector path");
     await expect(sectors.first()).toBeVisible();
-    // wait until every sector path is stable across two reads 400ms apart (animation finished)
     const read = () => sectors.evaluateAll((els) => els.map((e) => e.getAttribute("d")).join("|"));
     await expect.poll(async () => { const a = await read(); await page.waitForTimeout(400); return a === (await read()); }, { timeout: 8000 }).toBe(true);
     await page.waitForTimeout(500);
@@ -282,16 +271,13 @@ test("[M] Overview Expense Breakdown pie is a full pie once the animation has fi
       return { pieW: s.width, pieH: s.height, wrapperW: w.width, wrapperH: w.height };
     });
     test.info().annotations.push({ type: `pie-${theme}`, description: JSON.stringify(geometry) });
-    // outerRadius 85 -> diameter 170
     expect(geometry.pieW, "pie diameter ~170").toBeGreaterThan(160);
     expect(geometry.pieH).toBeGreaterThan(160);
-    // Viewport screenshot (no resize). A fullPage capture resizes the viewport, which restarts Recharts' animation and is captured at frame 0 (blank charts).
     await page.screenshot({ path: path.resolve(__dirname, "../../evidence", FLOW, `a-overview-pie-viewport-${projectName()}-${theme}.png`) });
     await card.screenshot({ path: path.resolve(__dirname, "../../evidence", FLOW, `a-pie-card-${projectName()}-${theme}.png`) });
   }
 });
 
-// ---------------------------------------------------------------- (b) calendar badges
 test("[M] calendar grid cells with events: no overflow or clipping, light + dark", async ({ page }) => {
   await openApp(page);
   await patchState(
@@ -338,10 +324,8 @@ test("[M] calendar grid cells with events: no overflow or clipping, light + dark
   }
 });
 
-// ---------------------------------------------------------------- 4. spot checks at 320
 const ROUTES: [string, string][] = [["Overview", "/"], ["Transactions", "/transactions"], ["Debts", "/debts"], ["ลูกหนี้", "/receivables"], ["Simulator", "/simulator"], ["Planner", "/planner"], ["Calendar", "/calendar"], ["Goals", "/goals"], ["Settings", "/settings"]];
 
-/** Every visible button / link must sit fully inside the viewport and not be taller than 3 text lines. */
 async function controlsInside(page: Page, tag: string) {
   const bad = await page.evaluate(() => {
     const vw = document.documentElement.clientWidth;
@@ -415,7 +399,6 @@ test("[M] spot check at 320: login page (local mode, Supabase not configured)", 
   }
 });
 
-// ---------------------------------------------------------------- D4b: where does a huge (but legal) amount break the KPI tiles?
 for (const baht of ["99999999.99", "999999999.99", "11111111100.00"]) {
   test(`[M] D4b KPI tiles with a ${baht} baht expense (probe, records the outcome)`, async ({ page }) => {
     await openApp(page);

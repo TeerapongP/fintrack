@@ -15,7 +15,6 @@ test("a. [M][T] empty first run shows onboarding, no personal figures, and the f
   }
   await setTheme(page, "light");
 
-  // typing digits only must be masked to MM/yyyy
   await page.getByLabel("เงินเดือนสุทธิต่อเดือน (บาท)").fill("30000");
   await page.getByLabel("เงินออมปัจจุบัน (บาท)").fill("5000");
   await page.getByLabel("เงินสำรองขั้นต่ำ (บาท)").fill("2000");
@@ -108,11 +107,9 @@ test("c2. short viewport 360x480: dialogs stay inside the screen and scroll inte
   await shot(page, "c-debts", "06-short-viewport-confirm");
   await page.getByRole("dialog", { name: "ยืนยันการชำระ" }).getByRole("button", { name: "ยกเลิก", exact: true }).click();
 
-  // the long add-debt form must scroll inside the dialog
   await page.getByRole("button", { name: "เพิ่มหนี้", exact: true }).first().click();
   const dialog = page.getByRole("dialog", { name: "เพิ่มหนี้" });
   await expect(dialog).toBeVisible();
-  // Desktop Chrome has classic scrollbars: measure against the layout viewport (client size), not innerHeight.
   const layout = await page.evaluate(() => ({ w: document.documentElement.clientWidth, h: document.documentElement.clientHeight, sw: document.documentElement.scrollWidth }));
   test.info().annotations.push({ type: "layout-viewport-360x480", description: JSON.stringify(layout) });
   const box = (await dialog.boundingBox())!;
@@ -126,7 +123,6 @@ test("c2. short viewport 360x480: dialogs stay inside the screen and scroll inte
   });
   expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
   await shot(page, "c-debts", "07-short-viewport-form-top");
-  // header (title + close) stays visible and the last button is reachable by scrolling inside the dialog
   await expect(dialog.getByRole("button", { name: "ปิด" })).toBeInViewport();
   const save = dialog.getByRole("button", { name: "บันทึก", exact: true });
   await save.scrollIntoViewIfNeeded();
@@ -170,7 +166,6 @@ for (const theme of ["light", "dark"] as Theme[]) {
     await go(page, "Debts");
     await setTheme(page, theme);
     const button = card(page, "PayNext PN-001").getByRole("button", { name: "Mark as Paid", exact: true });
-    // buttons have a CSS colour transition after the theme flips; wait for it to settle
     await expect.poll(async () => (await rgbOf(button, "color")).rgb, { timeout: 3000 }).toBe(theme === "light" ? "rgb(255, 255, 255)" : "rgb(5, 46, 22)");
     const color = await rgbOf(button, "color");
     const bg = await rgbOf(button, "backgroundColor");

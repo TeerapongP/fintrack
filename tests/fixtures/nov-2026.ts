@@ -28,7 +28,6 @@ const DEBT_SEEDS: DebtSeed[] = [
   { code: "SPL-PS2", name: "PlayStation 2", provider: "SPayLater", group: "spaylater", monthly: "252.90", remaining: 1, allowPartial: true },
   { code: "SPL-CPU", name: "CPU", provider: "SPayLater", group: "spaylater", monthly: "2251.57", remaining: 1, allowPartial: true },
   { code: "SPL-MB", name: "Mainboard", provider: "SPayLater", group: "spaylater", monthly: "465.45", remaining: 1, allowPartial: true },
-  // "current installment k of n" and November unpaid → remaining = n - k + 1
   { code: "PH-NEW", name: "โทรศัพท์เครื่องใหม่", provider: "ผ่อนชำระ", group: "phone", monthly: "1487", remaining: 8, total: 10 },
   { code: "PH-OLD", name: "โทรศัพท์เครื่องเก่า", provider: "ผ่อนชำระ", group: "phone", monthly: "910", remaining: 2, total: 10 },
   { code: "HP-SONY", name: "หูฟัง Sony", provider: "ผ่อนชำระ", group: "headphones", monthly: "1331", remaining: 3, total: 6 },
@@ -36,7 +35,6 @@ const DEBT_SEEDS: DebtSeed[] = [
   { code: "TRIP-2", name: "ค่าไปเที่ยว 2", provider: "ผ่อนชำระ", group: "trip", monthly: "700", remaining: 3, total: 3 },
 ];
 
-/** The owner's personal Nov 2026 data. Test fixture only: it must never live under src/. */
 export function createNov2026State(now: Date = new Date()): AppState {
   const createdAt = now.toISOString();
   const debts: Debt[] = DEBT_SEEDS.map((s) => ({
@@ -49,8 +47,8 @@ export function createNov2026State(now: Date = new Date()): AppState {
     remainingInstallments: s.remaining,
     totalInstallments: s.total ?? null,
     firstDueMonth: START,
-    dueDay: null, // unknown: the user sets it
-    aprPercent: null, // unknown: the user sets it
+    dueDay: null,
+    aprPercent: null,
     allowPartial: s.allowPartial ?? false,
     shortTerm: true,
     paidOnBehalf: false,

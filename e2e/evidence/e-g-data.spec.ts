@@ -33,7 +33,6 @@ test("e. dd/MM/yyyy typing, mask, invalid date, custom calendar, keyboard, Escap
   await expect(add).toBeVisible();
   await shot(page, "e-dates", "02-invalid-31-02-thai-error");
 
-  // mouse pick
   await date.fill("");
   await date.pressSequentially("24112026");
   await add.getByRole("button", { name: "เปิดปฏิทิน" }).click();
@@ -44,11 +43,9 @@ test("e. dd/MM/yyyy typing, mask, invalid date, custom calendar, keyboard, Escap
   await expect(date).toHaveValue("10/11/2026");
   await expect(popover).toBeHidden();
 
-  // keyboard pick: arrows + Enter
   await add.getByRole("button", { name: "เปิดปฏิทิน" }).click();
-  // APP BUG CHECK: opening the calendar should move focus to the day grid (React ignores autoFocus on a div)
   await expect.soft(popover.getByRole("grid"), "calendar grid should receive focus when the popover opens").toBeFocused();
-  await popover.getByRole("grid").focus(); // continue the keyboard flow so the rest is still verified
+  await popover.getByRole("grid").focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowDown");
@@ -56,7 +53,6 @@ test("e. dd/MM/yyyy typing, mask, invalid date, custom calendar, keyboard, Escap
   await expect(date).toHaveValue("19/11/2026");
   await expect(popover).toBeHidden();
 
-  // Escape closes only the popover
   await add.getByRole("button", { name: "เปิดปฏิทิน" }).click();
   await expect(popover).toBeVisible();
   await page.keyboard.press("Escape");
@@ -66,7 +62,6 @@ test("e. dd/MM/yyyy typing, mask, invalid date, custom calendar, keyboard, Escap
   await page.keyboard.press("Escape");
   await expect(add).toBeHidden();
 
-  // add the 24/11/2026 transaction and see it in the list
   const add2 = await openAddTx(page);
   const d2 = add2.getByLabel("วันที่ (dd/MM/yyyy)");
   await d2.fill("");
@@ -77,7 +72,6 @@ test("e. dd/MM/yyyy typing, mask, invalid date, custom calendar, keyboard, Escap
   await expect(row(page, "e2e-date-row")).toContainText("24/11/2026");
   await shot(page, "e-dates", "05-list-row-24-11-2026");
 
-  // add a receivable too so every page has dated content, then scan all routes
   await go(page, "ลูกหนี้");
   await page.getByRole("button", { name: "เพิ่ม", exact: true }).click();
   const r = page.getByRole("dialog", { name: "เพิ่มลูกหนี้" });
@@ -96,7 +90,6 @@ test("e. dd/MM/yyyy typing, mask, invalid date, custom calendar, keyboard, Escap
     for (const m of text.match(/\b\d{4}-\d{2}-\d{2}\b/g) ?? []) hits.push(`${route}: ISO date ${m}`);
     for (const m of text.match(/\b\d{1,2} (ม\.ค\.|ก\.พ\.|พ\.ย\.)/g) ?? []) hits.push(`${route}: old style ${m}`);
   }
-  // modals that contain date fields
   await go(page, "Transactions");
   await (await openAddTx(page)).getByRole("button", { name: "เปิดปฏิทิน" }).click();
   expect(await nativeDateInputCount(page)).toBe(0);
@@ -134,13 +127,11 @@ test("f. transactions CRUD, persistence, recurring monthly, search/filter, CSV/J
   await expect(row(page, "e2e-alpha")).toContainText("฿123.45");
   await shot(page, "f-transactions", "02-after-reload-persisted");
 
-  // recurring: the monthly item has an occurrence in the selected month (November)
   await page.getByLabel("ช่วงเวลา").selectOption("month");
   await expect(row(page, "e2e-recurring")).toContainText("05/11/2026");
   await shot(page, "f-transactions", "03-recurring-occurrence-in-november");
   await page.getByLabel("ช่วงเวลา").selectOption("all");
 
-  // search + filters
   await page.getByLabel("ค้นหารายการ").fill("alpha");
   await expect(row(page, "e2e-alpha")).toHaveCount(1);
   await expect(row(page, "e2e-beta")).toHaveCount(0);
@@ -152,7 +143,6 @@ test("f. transactions CRUD, persistence, recurring monthly, search/filter, CSV/J
   await shot(page, "f-transactions", "05-filter-income");
   await page.getByLabel("กรองตามประเภท").selectOption("all");
 
-  // edit + delete
   await row(page, "e2e-beta").getByRole("button", { name: "แก้ไข", exact: true }).click();
   const edit = page.getByRole("dialog", { name: "แก้ไขรายการ" });
   await edit.getByLabel("จำนวนเงิน (บาท)").fill("88");
@@ -166,7 +156,6 @@ test("f. transactions CRUD, persistence, recurring monthly, search/filter, CSV/J
   await expect(row(page, "e2e-beta")).toHaveCount(0);
   await expect(row(page, "e2e-alpha")).toHaveCount(1);
 
-  // exports
   await go(page, "Settings");
   await shot(page, "f-transactions", "06-settings-export-buttons");
   fs.mkdirSync(path.join(EV, "f-transactions", "downloads"), { recursive: true });

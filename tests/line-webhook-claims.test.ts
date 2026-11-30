@@ -153,7 +153,6 @@ describe("line webhook claims", () => {
     });
 
     it("should reprocess an event that was killed after its claim and before its save, but not one that completed", async () => {
-      // The first request dies without cleaning up: its claim insert worked, nothing else (the release fails too).
       const killed = fakeAdmin({ user_settings: [linkedUser] }, { deleteErrors: { line_processed_messages: { message: "connection lost" } } });
       holder.admin = killed.client;
       holder.loadState.mockImplementation(() => new Promise(() => {}));
@@ -172,7 +171,6 @@ describe("line webhook claims", () => {
       expect((await POST(request(lineBody("m1")))).status).toBe(200);
       expect(holder.saveState).toHaveBeenCalledTimes(1);
 
-      // That one completed: marked as saving, so a later redelivery is skipped however old the claim is.
       await vi.advanceTimersByTimeAsync(CLAIM_STALE_MS * 10);
       expect((await POST(request(lineBody("m1")))).status).toBe(200);
       expect(holder.saveState).toHaveBeenCalledTimes(1);
@@ -235,12 +233,10 @@ describe("line webhook claims", () => {
       expect((await POST(request(lineBody("m1")))).status).toBe(503);
       expect(holder.saveState).not.toHaveBeenCalled();
 
-      // Redelivery inside the window: the claim is still fresh, so it is not applied and LINE is asked again.
       await vi.advanceTimersByTimeAsync(30_000);
       expect((await POST(request(lineBody("m1")))).status).toBe(503);
       expect(holder.saveState).not.toHaveBeenCalled();
 
-      // The database is back and the window has passed: the redelivery takes the claim over and applies it once.
       const recovered = fakeAdmin({ user_settings: [linkedUser], line_processed_messages: failing.rows("line_processed_messages") });
       holder.admin = recovered.client;
       await vi.advanceTimersByTimeAsync(CLAIM_STALE_MS);
@@ -248,13 +244,11 @@ describe("line webhook claims", () => {
       expect(holder.saveState).toHaveBeenCalledTimes(1);
       expect((await POST(request(lineBody("m1")))).status).toBe(200);
       expect(holder.saveState).toHaveBeenCalledTimes(1);
-      // The user hears about this command exactly once: no "uncertain" reply from the failed attempts.
       expect(sentTexts(fetchMock)).toHaveLength(1);
       expect(sentTexts(fetchMock)[0]).not.toContain("ไม่แน่ใจ");
     });
 
     it.each(["42703", "PGRST204"])("should save without takeover capability, logging once, when the marker column is missing (%s)", async (code) => {
-      // The "logged once" flag lives at module level, so each code gets a fresh copy of the route.
       vi.resetModules();
       const { POST: freshPost } = await import("@/app/api/line/webhook/route");
       const admin = fakeAdmin({ user_settings: [linkedUser] }, { updateErrors: { line_processed_messages: { message: "no column", code } } });

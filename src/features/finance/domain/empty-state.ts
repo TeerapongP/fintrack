@@ -10,10 +10,8 @@ const DEFAULT_GOALS: Pick<Goal, "name" | "kind" | "targetSatang">[] = [
   { name: "Debt-Free Goal (หนี้ระยะสั้นเหลือ 0 บาท)", kind: "debt_free", targetSatang: 0 },
 ];
 
-/** A fresh account whose plan starts in the month of a Bangkok date (noon, so no timezone edge). */
 export const emptyStateFor = (today: string): AppState => createEmptyState(new Date(`${today}T12:00:00+07:00`));
 
-/** What every new user starts with: no personal figures, only the product's default goals. */
 export function createEmptyState(now: Date = new Date()): AppState {
   return {
     settings: {
@@ -43,12 +41,6 @@ export function createEmptyState(now: Date = new Date()): AppState {
 const isDefaultGoal = (g: Pick<Goal, "name" | "kind" | "targetSatang">): boolean =>
   DEFAULT_GOALS.some((d) => g.name === d.name && g.kind === d.kind && g.targetSatang === d.targetSatang);
 
-/**
- * True when nothing the user typed or imported is in the state. Goals count only when one is not a product default:
- * a settings row created by the server (no goals yet) and a fresh account (the five default goals) are both blank.
- * The plan start month counts as typed when it is not the current Bangkok month (`createEmptyState`'s default), so
- * an account untouched since an earlier month is not blank either, which only ever errs towards not overwriting it.
- */
 export function isBlankState(state: AppState, currentMonth: string): boolean {
   const s = state.settings;
   const figures = [

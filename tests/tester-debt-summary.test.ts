@@ -32,7 +32,6 @@ const debt = (over: Partial<Debt> & Pick<Debt, "code" | "monthlyPaymentSatang" |
   ...over,
 });
 
-/** The owner's real scenario: two long-term car loans (one is paid for someone else), a student loan and several PayNext debts. */
 function scenario(): AppState {
   const base = createNov2026State(new Date("2026-11-24T00:00:00Z"));
   const debts: Debt[] = [
@@ -132,7 +131,6 @@ describe("tester: debt summary for the real scenario", () => {
     const html = renderToStaticMarkup(createElement(DebtSummary, { state, monthlyIncome: income }));
     const expectedDti = ((o.mine.monthly / income) * 100).toFixed(1);
     expect(html).toContain(`${expectedDti}%`);
-    // with the flagged car counted too it would be higher: prove it is not
     expect(((o.totalMonthly / income) * 100).toFixed(1)).not.toBe(expectedDti);
     expect(html).toContain("(ไม่รวมที่จ่ายแทน)");
   });
