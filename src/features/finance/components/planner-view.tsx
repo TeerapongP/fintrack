@@ -5,7 +5,7 @@ import { Badge, Button, Card, CardTitle, CheckRow, ConfirmModal, Empty, Field, I
 import { cn } from "@/lib/utils";
 import { monthLabel, type MonthKey } from "../domain/dates";
 import {
-  applyScenario, buildForecast, EMPTY_SCENARIO, isScenarioEmpty, scenarioErrors, type ForecastRow, type Scenario,
+  applyScenario, buildForecast, EMPTY_SCENARIO, hasReimbursement, isScenarioEmpty, scenarioErrors, type ForecastRow, type Scenario,
 } from "../domain/forecast";
 import { formatTHB, parseBahtInput, sumSatang, type Satang } from "../domain/money";
 import { debtBalance } from "../domain/schedule";
@@ -139,6 +139,7 @@ export function PlannerView() {
     { label: "ค่าไปเที่ยว", get: (r) => r.trip },
     { label: "หนี้อื่น ๆ", get: (r) => r.otherDebt },
     { label: "ค่าใช้จ่ายรวม", get: (r) => r.totalExpense },
+    ...(hasReimbursement(forecast) || hasReimbursement(scenarioRows) ? [{ label: "เงินที่ได้รับโอนคืน", get: (r: ForecastRow) => r.reimbursement }] : []),
     { label: "เงินเหลือ", get: (r) => r.remaining, strong: true },
     { label: "เงินออมสะสม", get: (r) => r.savings },
     { label: "หนี้คงเหลือ", get: (r) => r.debtBalance },
@@ -275,7 +276,7 @@ export function PlannerView() {
             </tbody>
           </table>
         </div>
-        <p className="p-4 pt-2 text-xs text-muted">หน่วยเป็นบาท เดือนปัจจุบันไฮไลต์ไว้ เดือนที่ผ่านมาใช้ยอดโอนออมที่บันทึกจริง ส่วนเดือนต่อจากนี้สมมติว่าเก็บเงินเหลือทั้งหมด (เป็นการประมาณ)</p>
+        <p className="p-4 pt-2 text-xs text-muted">หน่วยเป็นบาท เดือนปัจจุบันไฮไลต์ไว้ เดือนที่ผ่านมาใช้ยอดโอนออมที่บันทึกจริง ส่วนเดือนต่อจากนี้สมมติว่าเก็บเงินเหลือทั้งหมด (เป็นการประมาณ) คอลัมน์ “เงินที่ได้รับโอนคืน” คือเงินที่สมมติว่าได้รับคืนเท่าค่างวดของหนี้ที่ติ๊ก “จ่ายแทนคนอื่น” และรวมอยู่ใน “เงินเหลือ” แล้ว</p>
       </Card>
 
       <ConfirmModal

@@ -217,7 +217,8 @@ export function DebtsView() {
             </div>
             <CheckRow checked={draft.allowPartial} onChange={(v) => changeDraft({ ...draft, allowPartial: v })} label="รองรับชำระบางส่วน" />
             <CheckRow checked={draft.shortTerm} onChange={(v) => changeDraft({ ...draft, shortTerm: v })} label="นับเป็นหนี้ระยะสั้น" />
-            <CheckRow checked={draft.paidOnBehalf} onChange={(v) => changeDraft({ ...draft, paidOnBehalf: v })} label="จ่ายแทนคนอื่น (มีคนโอนคืนให้)" />
+            <CheckRow checked={draft.paidOnBehalf} onChange={(v) => changeDraft({ ...draft, paidOnBehalf: v })} label="จ่ายแทนคนอื่น (มีคนโอนคืนให้เต็มจำนวน)" />
+            <p className="-mt-2 text-xs text-muted">นับเป็นเงินที่ได้รับคืน (ไม่ใช่รายรับ) ไม่นับใน DTI ห้ามบันทึกเงินที่โอนคืนเป็นรายรับซ้ำ</p>
             <div className={cn(MODAL_FOOTER, "pt-1")}><Button onClick={() => setDraft(null)}>ยกเลิก</Button><Button variant="primary" onClick={saveDebt}>บันทึก</Button></div>
           </div>
         ) : null}

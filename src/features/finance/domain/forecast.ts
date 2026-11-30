@@ -16,6 +16,9 @@ export interface ForecastRow {
   otherDebt: Satang;
   debtTotal: Satang;
   totalExpense: Satang;
+  /** Money transferred back for debts flagged `paidOnBehalf`; part of `remaining`, not of `income` or `totalExpense`. */
+  reimbursement: Satang;
+  /** income + reimbursement − totalExpense. */
   remaining: Satang;
   /** Projected savings pool at the end of the month (actual + projected). */
   savings: Satang;
@@ -49,7 +52,7 @@ export function buildForecast(
     const debtTotal = s.debtBurdenSatang;
     const fixedLiving = sumSatang(s.budgetLines.map((l) => l.effectiveSatang)) + s.unbudgetedSatang;
     const totalExpense = fixedLiving + debtTotal;
-    const remaining = s.incomeSatang - totalExpense;
+    const remaining = s.incomeSatang + s.reimbursementSatang - totalExpense;
     savings += month < opts.currentMonth ? s.savingTransfersSatang : remaining;
     return {
       month,
@@ -63,11 +66,17 @@ export function buildForecast(
       otherDebt,
       debtTotal,
       totalExpense,
+      reimbursement: s.reimbursementSatang,
       remaining,
       savings,
       debtBalance: sumSatang(shortTerm.map((d) => debtBalanceAfter(d, grouped.get(d.id) ?? [], month))),
     };
   });
+}
+
+/** Whether any month receives a reimbursement, so views only show the column when it matters. */
+export function hasReimbursement(rows: ForecastRow[]): boolean {
+  return rows.some((r) => r.reimbursement !== 0);
 }
 
 /** First month in which the debt balance (short-term) reaches zero, null if none unpaid. */

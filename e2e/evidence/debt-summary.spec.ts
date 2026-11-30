@@ -147,7 +147,7 @@ test("[M] debt modal: the on-behalf checkbox saves and stays checked when reopen
   const carCard = page.getByText("CAR-1 · สินเชื่อรถยนต์").locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]');
   await carCard.getByRole("button", { name: "แก้ไขหนี้" }).click();
   const modal = page.getByRole("dialog", { name: "แก้ไขหนี้" });
-  const checkbox = modal.getByRole("checkbox", { name: "จ่ายแทนคนอื่น (มีคนโอนคืนให้)" });
+  const checkbox = modal.getByRole("checkbox", { name: "จ่ายแทนคนอื่น (มีคนโอนคืนให้เต็มจำนวน)" });
   await expect(checkbox).toBeVisible();
   await expect(checkbox).not.toBeChecked();
   await checkbox.check();
@@ -167,9 +167,9 @@ test("[M] debt modal: the on-behalf checkbox saves and stays checked when reopen
   await page.reload();
   await expect(page.getByTestId("month-label")).toBeVisible();
   await carCard.getByRole("button", { name: "แก้ไขหนี้" }).click();
-  await expect(modal.getByRole("checkbox", { name: "จ่ายแทนคนอื่น (มีคนโอนคืนให้)" })).toBeChecked();
+  await expect(modal.getByRole("checkbox", { name: "จ่ายแทนคนอื่น (มีคนโอนคืนให้เต็มจำนวน)" })).toBeChecked();
   await shot(page, FLOW, "04-modal-reopened-still-checked");
-  await modal.getByRole("checkbox", { name: "จ่ายแทนคนอื่น (มีคนโอนคืนให้)" }).uncheck();
+  await modal.getByRole("checkbox", { name: "จ่ายแทนคนอื่น (มีคนโอนคืนให้เต็มจำนวน)" }).uncheck();
   await modal.getByRole("button", { name: "บันทึก", exact: true }).click();
   await expect(modal).toBeHidden();
   expect((await storedState(page)).debts.find((d: Debt) => d.code === "CAR-1").paidOnBehalf).toBe(false);
@@ -178,7 +178,7 @@ test("[M] debt modal: the on-behalf checkbox saves and stays checked when reopen
   // A debt added through the form defaults to unchecked.
   await page.getByRole("button", { name: "เพิ่มหนี้", exact: true }).click();
   const add = page.getByRole("dialog", { name: "เพิ่มหนี้" });
-  await expect(add.getByRole("checkbox", { name: "จ่ายแทนคนอื่น (มีคนโอนคืนให้)" })).not.toBeChecked();
+  await expect(add.getByRole("checkbox", { name: "จ่ายแทนคนอื่น (มีคนโอนคืนให้เต็มจำนวน)" })).not.toBeChecked();
   await add.getByRole("button", { name: "ยกเลิก", exact: true }).click();
   await noHorizontalOverflow(page);
 });

@@ -116,6 +116,7 @@ export function SimulatorView() {
             {row("จำนวนรายการที่ปิดได้", `${result.closedCount} รายการ`)}
             {row("ค่างวดที่ลดลงต่อเดือน", formatTHB(result.monthlyReliefSatang))}
             {row("เงินสดคงเหลือหลังปิดหนี้", formatTHB(result.cashLeftSatang))}
+            {result.items.some((i) => i.debt.paidOnBehalf) ? <p className="mt-2 text-xs text-muted">รวมยอดปิดของรายการจ่ายแทน ซึ่งจะได้รับโอนคืนในเดือนเดียวกัน</p> : null}
             {row("เดือนที่ปลดหนี้ทั้งหมด", result.debtFreeMonth ? `${monthLabel(result.debtFreeMonth)} (เดิม ${result.baselineDebtFreeMonth ? monthLabel(result.baselineDebtFreeMonth) : "-"})` : "เกินช่วงประมาณการ")}
             {row("เงินออมสะสมที่คาดการณ์ (36 เดือน)", `${formatTHB(result.projectedSavingsSatang)} (เดิม ${formatTHB(result.baselineSavingsSatang)})`)}
             {row("ส่วนลดที่ยืนยันแล้ว", result.interestSavedSatang === null ? "ไม่มี" : formatTHB(result.interestSavedSatang))}

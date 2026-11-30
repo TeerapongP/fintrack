@@ -75,15 +75,20 @@ export interface MonthSummary {
   debtBurdenSatang: Satang;
   /** Part of `debtBurdenSatang` that is the user's own burden (excludes debts paid on behalf of someone else). Used for DTI only. */
   ownDebtBurdenSatang: Satang;
+  /**
+   * Money transferred back by someone else for debts flagged `paidOnBehalf`: assumed equal to that month's outflow of those debts.
+   * Counts toward money available, never toward `incomeSatang` (DTI divides own debt by income).
+   */
+  reimbursementSatang: Satang;
   /** Debt cash that has actually been paid this month. */
   debtPaidSatang: Satang;
   /** Actual money out = recorded spend + debt actually paid. */
   actualExpenseSatang: Satang;
   /** Projected cash-out = effective budgets + unbudgeted + debt burden. */
   projectedExpenseSatang: Satang;
-  /** income − budgeted total − debt burden (budget view). */
+  /** income + reimbursement − budgeted total − debt burden (budget view). */
   plannedFreeSatang: Satang;
-  /** income − projected expense (reflects overspending). */
+  /** income + reimbursement − projected expense (reflects overspending). */
   availableSatang: Satang;
   savingTransfersSatang: Satang;
 }
@@ -132,6 +137,7 @@ export function monthSummary(state: AppState, month: MonthKey): MonthSummary {
   const debtPaid = sumSatang(
     state.payments.filter((p) => !p.voidedAt && p.month === month).map((p) => p.amountSatang),
   );
+  const reimbursement = debtBurden - ownDebtBurden;
   const income = salary + otherIncome;
   const projectedExpense = effective + unbudgeted + debtBurden;
 
@@ -149,11 +155,12 @@ export function monthSummary(state: AppState, month: MonthKey): MonthSummary {
     overBudgetSatang: over,
     debtBurdenSatang: debtBurden,
     ownDebtBurdenSatang: ownDebtBurden,
+    reimbursementSatang: reimbursement,
     debtPaidSatang: debtPaid,
     actualExpenseSatang: actualSpend + debtPaid,
     projectedExpenseSatang: projectedExpense,
-    plannedFreeSatang: income - budgetedFixed - budgetedLiving - debtBurden,
-    availableSatang: income - projectedExpense,
+    plannedFreeSatang: income + reimbursement - budgetedFixed - budgetedLiving - debtBurden,
+    availableSatang: income + reimbursement - projectedExpense,
     savingTransfersSatang: sumSatang(
       txs.filter((t) => t.type === "expense" && SAVING_CATEGORY_IDS.includes(t.categoryId)).map((t) => t.amountSatang),
     ),

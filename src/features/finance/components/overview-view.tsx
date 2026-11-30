@@ -6,7 +6,7 @@ import { Card, CardTitle, Empty, Kpi } from "@/components/ui";
 import { categoryName } from "../domain/categories";
 import { transactionsInMonth, isSpend } from "../domain/cashflow";
 import { monthLabel } from "../domain/dates";
-import { debtFreeMonth } from "../domain/forecast";
+import { debtFreeMonth, hasReimbursement } from "../domain/forecast";
 import { formatTHB } from "../domain/money";
 import { buildInsights } from "../domain/insights";
 import { totalOutstanding } from "../domain/receivables";
@@ -149,6 +149,7 @@ export function OverviewView() {
               </Bar>
             </BarChart>
           </ResponsiveContainer>
+          {hasReimbursement(forecast) ? <p className="mt-2 text-xs text-muted">เงินเหลือรวมเงินที่ได้รับโอนคืน</p> : null}
         </Card>
         <Card>
           <CardTitle>Debt-Free Timeline</CardTitle>

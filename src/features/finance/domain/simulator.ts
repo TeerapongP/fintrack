@@ -28,7 +28,7 @@ export interface SimItem {
   balanceSatang: Satang;
   discountSatang: Satang;
   costSatang: Satang;
-  /** Installment that disappears from next month's burden. */
+  /** Installment that disappears from next month's burden. 0 for debts paid on behalf of someone else (the owner's real relief is nil: it is reimbursed). */
   reliefSatang: Satang;
 }
 
@@ -86,7 +86,7 @@ function toItem(
     };
   }
   const next = addMonths(currentMonth, 1);
-  const relief = debtSlots(debt, state.payments).find((sl) => sl.month === next && sl.status === "unpaid")?.amountSatang ?? 0;
+  const relief = debt.paidOnBehalf ? 0 : debtSlots(debt, state.payments).find((sl) => sl.month === next && sl.status === "unpaid")?.amountSatang ?? 0;
   return { item: { debt, balanceSatang: balance, discountSatang: discount, costSatang: balance - discount, reliefSatang: relief } };
 }
 
@@ -239,7 +239,8 @@ export function selectDebts(state: AppState, input: SimInput, budget: Satang): S
       return done(greedyByOrder(sorted, budget));
     }
     case "cashflow": {
-      const solved = solveCashFlow(candidates, budget, input.nodeBudget);
+      // Debts paid on behalf are reimbursed, so closing one relieves the owner of nothing: never pick them as "best relief".
+      const solved = solveCashFlow(candidates.filter((c) => !c.debt.paidOnBehalf), budget, input.nodeBudget);
       return done(solved.items, solved.approximate);
     }
     case "custom":
@@ -262,7 +263,7 @@ function withExtraPayments(state: AppState, extra: Satang, from: MonthKey, month
     const month = addMonths(from, k);
     let left = extra;
     const order = state.debts
-      .filter((d) => d.shortTerm && d.allowPartial)
+      .filter((d) => d.shortTerm && d.allowPartial && !d.paidOnBehalf)
       .map((d) => ({ d, bal: debtBalanceAfter(d, byDebt.get(d.id) ?? [], month) }))
       .filter((x) => x.bal > 0)
       .sort((a, b) => byPaymentShareDesc(a.d.monthlyPaymentSatang, a.bal, b.d.monthlyPaymentSatang, b.bal));
@@ -327,7 +328,10 @@ export function runSimulation(state: AppState, input: SimInput): SimResult {
 
   const last = rows[rows.length - 1];
   const baseLast = baselineRows[baselineRows.length - 1];
-  const discounts = sumSatang(items.map((i) => i.discountSatang));
+  // A discount on a debt paid on behalf benefits whoever reimburses it, not the owner.
+  const discounts = sumSatang(items.filter((i) => !i.debt.paidOnBehalf).map((i) => i.discountSatang));
+  // A payoff of a debt paid on behalf is reimbursed in the same month, so it never touched the owner's savings: nothing to add back.
+  const ownCost = sumSatang(items.filter((i) => !i.debt.paidOnBehalf).map((i) => i.costSatang));
 
   return {
     strategy: input.strategy,
@@ -344,7 +348,7 @@ export function runSimulation(state: AppState, input: SimInput): SimResult {
     debtFreeMonth: debtFreeFrom(rows),
     baselineDebtFreeMonth: debtFreeFrom(baselineRows),
     // The lump sum is separate cash, so its payoff outflow is added back to the savings projection.
-    projectedSavingsSatang: last.savings + cost,
+    projectedSavingsSatang: last.savings + ownCost,
     baselineSavingsSatang: baseLast.savings,
     interestSavedSatang: discounts > 0 ? discounts : null,
     rows,

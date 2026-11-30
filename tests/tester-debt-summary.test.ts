@@ -146,18 +146,22 @@ describe("tester: debt summary for the real scenario", () => {
     expect(monthSummary(state, MONTH).ownDebtBurdenSatang).toBe(o.mine.monthly);
   });
 
-  it("should still count the flagged debt in cash out, burden and available cash when DTI excludes it", () => {
+  it("should still count the flagged debt in cash out and burden but reimburse it in available cash when DTI excludes it", () => {
     const flagged = scenario();
     const unflagged: AppState = { ...flagged, debts: flagged.debts.map((d) => ({ ...d, paidOnBehalf: false })) };
     const a = monthSummary(flagged, MONTH);
     const b = monthSummary(unflagged, MONTH);
     expect(a.debtBurdenSatang).toBe(TOTAL_MONTHLY);
     expect(a.debtBurdenSatang).toBe(totalDebtOutflow(flagged, MONTH));
-    const { ownDebtBurdenSatang: ownA, ...restA } = a;
-    const { ownDebtBurdenSatang: ownB, ...restB } = b;
+    const { ownDebtBurdenSatang: ownA, reimbursementSatang: reimbA, availableSatang: availA, plannedFreeSatang: freeA, ...restA } = a;
+    const { ownDebtBurdenSatang: ownB, reimbursementSatang: reimbB, availableSatang: availB, plannedFreeSatang: freeB, ...restB } = b;
     expect(restA).toEqual(restB);
     expect(ownB - ownA).toBe(toSatang("5908"));
-    expect(computeKpis(flagged, MONTH).available).toBe(computeKpis(unflagged, MONTH).available);
+    expect(reimbA).toBe(toSatang("5908"));
+    expect(reimbB).toBe(0);
+    expect(availA - availB).toBe(toSatang("5908"));
+    expect(freeA - freeB).toBe(toSatang("5908"));
+    expect(computeKpis(flagged, MONTH).available - computeKpis(unflagged, MONTH).available).toBe(toSatang("5908"));
     expect(computeKpis(flagged, MONTH).dtiPct).toBeLessThan(computeKpis(unflagged, MONTH).dtiPct);
     expect(computeKpis(flagged, MONTH).debtBurden).toBe(computeKpis(unflagged, MONTH).debtBurden);
   });

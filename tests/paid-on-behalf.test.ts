@@ -83,14 +83,15 @@ describe("DTI and cash out with paidOnBehalf", () => {
     firstDueMonth: MONTH, paidOnBehalf,
   });
 
-  it("should exclude the on-behalf debt from dtiPct while debtBurden and available cash still include it", () => {
+  it("should exclude the on-behalf debt from dtiPct and keep cash available unchanged when debtBurden still includes it and the money is reimbursed", () => {
     const own = build([debtOf("own", 1000, false)]);
     const both = build([debtOf("own", 1000, false), debtOf("dad", 2000, true)]);
     const kOwn = computeKpis(own, MONTH);
     const kBoth = computeKpis(both, MONTH);
     expect(kBoth.dtiPct).toBe(kOwn.dtiPct);
     expect(kBoth.debtBurden).toBe(kOwn.debtBurden + 200000);
-    expect(kBoth.available).toBe(kOwn.available - 200000);
+    // The 2,000 baht instalment leaves the account but is transferred back in full, so available cash is unchanged.
+    expect(kBoth.available).toBe(kOwn.available);
     expect(monthSummary(both, MONTH).ownDebtBurdenSatang).toBe(100000);
   });
 
@@ -132,12 +133,18 @@ describe("totalDebtOutflow excludeOnBehalf and monthSummary", () => {
     expect(totalDebtOutflow(state, MONTH)).toBeGreaterThan(ownOnly);
   });
 
-  it("should leave every monthSummary field except ownDebtBurdenSatang unchanged when the flag flips", () => {
+  it("should change only ownDebtBurdenSatang, reimbursementSatang and the available measures when the flag flips", () => {
     const base = seed();
     const withFlag = (flag: boolean) => ({ ...base, debts: [{ ...mk("a", "other", flag) }], payments: [] });
-    const { ownDebtBurdenSatang: ownOff, ...off } = monthSummary(withFlag(false), MONTH);
-    const { ownDebtBurdenSatang: ownOn, ...on } = monthSummary(withFlag(true), MONTH);
+    const offSummary = monthSummary(withFlag(false), MONTH);
+    const onSummary = monthSummary(withFlag(true), MONTH);
+    const { ownDebtBurdenSatang: ownOff, reimbursementSatang: reimbOff, availableSatang: availOff, plannedFreeSatang: freeOff, ...off } = offSummary;
+    const { ownDebtBurdenSatang: ownOn, reimbursementSatang: reimbOn, availableSatang: availOn, plannedFreeSatang: freeOn, ...on } = onSummary;
     expect(on).toEqual(off);
+    expect(reimbOff).toBe(0);
+    expect(reimbOn).toBe(100000);
+    expect(availOn - availOff).toBe(100000);
+    expect(freeOn - freeOff).toBe(100000);
     expect(ownOff).toBe(100000);
     expect(ownOn).toBe(0);
   });
