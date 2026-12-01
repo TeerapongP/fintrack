@@ -33,6 +33,7 @@ export function LoginForm({ configured, authFailed = false }: { configured: bool
   const [error, setError] = useState<string | null>(authFailed ? AUTH_CALLBACK_ERROR : null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
 
   function goHome() {
     window.location.assign(new URL("/", window.location.href));
@@ -75,6 +76,7 @@ export function LoginForm({ configured, authFailed = false }: { configured: bool
   async function onGoogle() {
     setError(null);
     setBusy(true);
+    setGoogleBusy(true);
     try {
       const { error: err } = await getBrowserClient().auth.signInWithOAuth({
         provider: "google",
@@ -85,6 +87,7 @@ export function LoginForm({ configured, authFailed = false }: { configured: bool
       setError(thaiAuthError(err instanceof Error ? err.message : ""));
     } finally {
       setBusy(false);
+      setGoogleBusy(false);
     }
   }
 
@@ -107,11 +110,11 @@ export function LoginForm({ configured, authFailed = false }: { configured: bool
             </Field>
             {error && <p role="alert" className="text-sm text-danger">{error}</p>}
             {notice && <p role="status" className="text-sm">{notice}</p>}
-            <Button type="submit" variant="primary" className="w-full" disabled={busy}>
+            <Button type="submit" variant="primary" className="w-full" loading={busy && !googleBusy} loadingLabel={mode === "signin" ? "กำลังเข้าสู่ระบบ…" : "กำลังสมัครสมาชิก…"} disabled={busy}>
               {mode === "signin" ? "เข้าสู่ระบบ" : "สมัครสมาชิก"}
             </Button>
           </form>
-          <Button type="button" className="w-full" onClick={onGoogle} disabled={busy}>
+          <Button type="button" className="w-full" onClick={onGoogle} loading={busy && googleBusy} loadingLabel="กำลังเชื่อมต่อ Google…" disabled={busy}>
             เข้าสู่ระบบด้วย Google
           </Button>
           <button

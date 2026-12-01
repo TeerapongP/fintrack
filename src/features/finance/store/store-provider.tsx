@@ -1,29 +1,27 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { FullScreenLoader } from "@/components/ui/fullscreen-loader";
+import { LoadError } from "@/components/ui/load-error";
 import type { CloudBoot } from "../data/boot";
 import { createCloudStore, createLocalStore } from "./create-stores";
 import { StoreContext } from "./store";
 
 const subscribeNever = () => () => {};
 
-function Loading() {
-  return <div className="grid min-h-screen place-items-center px-4 text-sm text-muted">กำลังโหลด…</div>;
-}
-
 function CloudLoadError({ message }: { message: string }) {
   const router = useRouter();
+  const [retrying, startRetry] = useTransition();
   return (
-    <div className="grid min-h-screen place-items-center px-4">
-      <div role="alert" className="flex max-w-md flex-col items-center gap-3 text-center text-sm">
-        <p className="font-medium text-danger-text">ซิงก์ข้อมูลไม่สำเร็จ โหลดข้อมูลจากบัญชีไม่ได้</p>
-        <p className="text-muted">{message}</p>
-        <p className="text-muted">ระบบยังไม่แตะข้อมูลในบัญชีของคุณ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่</p>
-        <button type="button" className="rounded-lg border border-border px-4 py-2 hover:bg-surface-2" onClick={() => router.refresh()}>
-          ลองใหม่
-        </button>
-      </div>
+    <div className="grid min-h-dvh place-items-center px-4">
+      <LoadError
+        title="ซิงก์ข้อมูลไม่สำเร็จ โหลดข้อมูลจากบัญชีไม่ได้"
+        message={message}
+        hint="ระบบยังไม่แตะข้อมูลในบัญชีของคุณ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่"
+        retrying={retrying}
+        onRetry={() => startRetry(() => router.refresh())}
+      />
     </div>
   );
 }
@@ -40,7 +38,7 @@ function LocalStoreProvider({ children }: { children: ReactNode }) {
 
 function LocalStoreGate({ children }: { children: ReactNode }) {
   const isClient = useSyncExternalStore(subscribeNever, () => true, () => false);
-  return isClient ? <LocalStoreProvider>{children}</LocalStoreProvider> : <Loading />;
+  return isClient ? <LocalStoreProvider>{children}</LocalStoreProvider> : <FullScreenLoader />;
 }
 
 export function StoreProvider({ cloud, today, children }: { cloud: CloudBoot | null; today?: string; children: ReactNode }) {

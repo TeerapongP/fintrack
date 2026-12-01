@@ -15,6 +15,7 @@ import { isSessionExpiredMessage, shouldWarnUnpersisted, syncErrorText, useSyncB
 import { SyncBadge } from "@/features/finance/components/sync-provider";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { Button, ConfirmModal } from "@/components/ui";
+import { FullScreenLoader } from "@/components/ui/fullscreen-loader";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -178,7 +179,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const active = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
   if (!ready) {
-    return <div className="grid min-h-screen place-items-center px-4 text-sm text-muted">กำลังโหลด…</div>;
+    return <FullScreenLoader announce={false} />;
   }
 
   return (

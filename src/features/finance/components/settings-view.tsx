@@ -442,7 +442,7 @@ function LineLinkCard() {
     <Card>
       <CardTitle>ผูกบัญชี LINE</CardTitle>
       <p className="mb-3 text-sm text-muted">สร้างรหัสแล้วส่งข้อความหาบอท LINE เพื่อเชื่อมบัญชีนี้</p>
-      <Button variant="primary" onClick={() => void requestCode()} disabled={busy}>
+      <Button variant="primary" onClick={() => void requestCode()} loading={busy} loadingLabel="กำลังสร้างรหัส…">
         {link ? "สร้างรหัสใหม่" : "สร้างรหัสเชื่อม LINE"}
       </Button>
       {error && <p role="alert" className="mt-3 text-sm text-danger-text">{error}</p>}

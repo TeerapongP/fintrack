@@ -1,7 +1,8 @@
 "use client";
 
 import { Cloud, CloudOff, HardDrive, Loader2 } from "lucide-react";
-import { useSyncStatus, type SyncStatus } from "../data/sync";
+import { badgeStatusUnderIndicator, isBackgroundSyncing, SyncIndicator, SyncIndicatorSpacer } from "@/components/ui/sync-indicator";
+import { useSyncBackend, useSyncStatus, type SyncStatus } from "../data/sync";
 
 const LABELS: Record<SyncStatus, { text: string; icon: typeof Cloud }> = {
   local: { text: "Local", icon: HardDrive },
@@ -18,16 +19,21 @@ export function syncLabelOf(status: SyncStatus): { text: string; icon: typeof Cl
 export function SyncBadge() {
   const status = useSyncStatus((s) => s.status);
   const message = useSyncStatus((s) => s.message);
-  const { text, icon: Icon, showTextOnMobile, problem } = syncLabelOf(status);
-  const spinning = status === "loading" || status === "saving";
+  const backend = useSyncBackend((s) => s.backend);
+  const busy = isBackgroundSyncing(status);
+  const { text, icon: Icon, showTextOnMobile, problem } = syncLabelOf(badgeStatusUnderIndicator(status, backend));
   return (
-    <span
-      role="status"
-      title={message ?? undefined}
-      className={`inline-flex items-center gap-1 text-xs ${problem ? "text-danger-text" : "text-muted"}`}
-    >
-      <Icon className={`size-3.5 ${spinning ? "animate-spin" : ""}`} aria-hidden="true" />
-      <span className={showTextOnMobile ? undefined : "sr-only sm:not-sr-only"}>{text}</span>
+    <span className="inline-grid items-center">
+      <span
+        role={busy ? undefined : "status"}
+        aria-hidden={busy || undefined}
+        title={message ?? undefined}
+        className={`col-start-1 row-start-1 inline-flex items-center gap-1 text-xs ${problem ? "text-danger-text" : "text-muted"}`}
+      >
+        <Icon className="size-3.5" aria-hidden="true" />
+        <span className={showTextOnMobile ? undefined : "sr-only sm:not-sr-only"}>{text}</span>
+      </span>
+      {busy ? <SyncIndicator title={message ?? undefined} className="col-start-1 row-start-1 bg-background" /> : <SyncIndicatorSpacer />}
     </span>
   );
 }

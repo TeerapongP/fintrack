@@ -6,6 +6,7 @@ import { createContext, type ButtonHTMLAttributes, type InputHTMLAttributes, typ
 import { bangkokToday } from "@/features/finance/domain/bangkok-time";
 import { formatDate, formatMonthSlash, monthOf, parseDMY, parseMonthSlash } from "@/features/finance/domain/dates";
 import { cn } from "@/lib/utils";
+import { ButtonLabelReserve, ButtonLoader, guardLoadingClick, isButtonDisabled } from "./ui/button-loader";
 import { buildMonthGrid, calendarCellId, escapeClosesPopover, focusTargetOnClose, gridKeyAction, isDayDisabled, shiftMonths, startFocusIso, THAI_MONTH_NAMES, THAI_WEEKDAY_SHORT } from "./calendar-grid";
 import { FOCUSABLE, wrapTabIndex } from "./focus-trap";
 import { maskDate, maskMonth, maskTime, parseTime } from "./input-format";
@@ -32,18 +33,24 @@ const variants: Record<Variant, string> = {
 };
 
 export function Button({
-  variant = "secondary", size = "md", className, ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: "sm" | "md" }) {
+  variant = "secondary", size = "md", className, loading = false, loadingLabel, children, disabled, onClick, ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: "sm" | "md"; loading?: boolean; loadingLabel?: string }) {
   return (
     <button
       {...props}
+      disabled={isButtonDisabled(loading, disabled)}
+      aria-busy={loading || undefined}
+      onClick={guardLoadingClick(loading, onClick)}
       className={cn(
         "inline-flex max-w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition disabled:cursor-not-allowed disabled:opacity-40",
         size === "sm" ? "min-h-8 px-2.5 text-xs" : "min-h-10 px-3.5 text-sm",
         variants[variant],
+        loading && "disabled:cursor-progress disabled:opacity-80",
         className,
       )}
-    />
+    >
+      {loading ? <ButtonLoader label={loadingLabel}>{children}</ButtonLoader> : loadingLabel ? <ButtonLabelReserve loadingLabel={loadingLabel}>{children}</ButtonLabelReserve> : children}
+    </button>
   );
 }
 
