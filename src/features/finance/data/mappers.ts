@@ -1,6 +1,7 @@
 import type { Database, Json, TableRow } from "@/lib/supabase/database.types";
+import { normalizeHistory } from "../domain/assets";
 import { toBangkokWallClock } from "../domain/bangkok-time";
-import type { AppState, Category } from "../domain/types";
+import type { AppState, AssetValuePoint, Category } from "../domain/types";
 
 export type SettingsRow = TableRow<"user_settings">;
 export type BudgetItemRow = TableRow<"budget_items">;
@@ -10,6 +11,7 @@ export type TransactionRow = TableRow<"transactions">;
 export type GoalRow = TableRow<"goals">;
 export type ReceivableRow = TableRow<"receivables">;
 export type ReceivableRepaymentRow = TableRow<"receivable_repayments">;
+export type AssetRow = TableRow<"assets">;
 
 export type Rows = {
   settings: SettingsRow | null;
@@ -20,6 +22,7 @@ export type Rows = {
   goals: GoalRow[];
   receivables: ReceivableRow[];
   receivable_repayments: ReceivableRepaymentRow[];
+  assets: AssetRow[];
 };
 
 export type { Database };
@@ -36,6 +39,19 @@ const paidAtFromTimestamptzOrNull = (value: string | null): string | null =>
 
 const dateOnly = (value: string): string => value.slice(0, 10);
 const localMinute = (value: string): string => value.slice(0, 16);
+
+const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+function historyFromJson(value: Json): AssetValuePoint[] {
+  if (!Array.isArray(value)) return [];
+  return normalizeHistory(value.flatMap((entry) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return [];
+    const { month, valueSatang } = entry;
+    if (typeof month !== "string" || !MONTH_KEY.test(month)) return [];
+    if (typeof valueSatang !== "number" || !Number.isSafeInteger(valueSatang) || valueSatang < 0) return [];
+    return [{ month, valueSatang }];
+  }));
+}
 
 export function rowsToState(rows: Rows): AppState | null {
   const s = rows.settings;
@@ -131,6 +147,16 @@ export function rowsToState(rows: Rows): AppState | null {
       note: r.note,
       voidedAt: paidAtFromTimestamptzOrNull(r.voided_at),
       source: r.source,
+    })),
+    assets: rows.assets.map((r) => ({
+      id: r.id,
+      name: r.name,
+      category: r.category,
+      valueSatang: r.value_satang,
+      note: r.note,
+      history: historyFromJson(r.value_history),
+      createdAt: isoInstant(r.created_at),
+      updatedAt: isoInstant(r.updated_at),
     })),
   };
 }
@@ -241,6 +267,17 @@ export function stateToRows(state: AppState, userId: string): Rows {
       voided_at: r.voidedAt === null ? null : paidAtToTimestamptz(r.voidedAt),
       source: r.source,
       line_message_id: null,
+    })),
+    assets: state.assets.map((a) => ({
+      id: a.id,
+      user_id: userId,
+      name: a.name,
+      category: a.category,
+      value_satang: a.valueSatang,
+      note: a.note,
+      value_history: a.history.map((p) => ({ month: p.month, valueSatang: p.valueSatang })),
+      created_at: a.createdAt,
+      updated_at: a.updatedAt,
     })),
   };
 }

@@ -130,6 +130,21 @@ type ReceivableRepaymentRow = {
   line_message_id: string | null;
 };
 
+type AssetRow = {
+  id: string;
+  user_id: string;
+  name: string;
+  category:
+    | "cash" | "deposit" | "money_market"
+    | "equity_fund" | "retirement_fund" | "life_insurance" | "gold" | "crypto" | "investment_other"
+    | "real_estate" | "vehicle" | "personal_other";
+  value_satang: number;
+  note: string;
+  value_history: Json;
+  created_at: string;
+  updated_at: string;
+};
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
@@ -156,6 +171,7 @@ export type Database = {
         ReceivableRepaymentRow,
         "user_id" | "receivable_id" | "amount_satang" | "received_on"
       >;
+      assets: Table<AssetRow, "user_id" | "name" | "category" | "value_satang">;
       line_processed_messages: Table<LineProcessedMessageRow, "user_id" | "message_id">;
       line_link_attempts: Table<LineLinkAttemptRow, "line_user_id">;
     };

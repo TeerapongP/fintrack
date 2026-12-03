@@ -48,6 +48,7 @@ export function parseLocalState(raw: string | null): AppState | null {
       goals: list("goals"),
       receivables: list("receivables"),
       receivableRepayments: list("receivableRepayments"),
+      assets: list("assets"),
     } as unknown as AppState;
   } catch {
     return null;
@@ -143,7 +144,7 @@ export interface CloudDeps {
 type CloudBase = { kind: "absent" } | { kind: "known"; state: AppState } | { kind: "unknown" };
 
 const emptied = (state: AppState): AppState => ({
-  ...state, budgetItems: [], debts: [], payments: [], transactions: [], goals: [], receivables: [], receivableRepayments: [],
+  ...state, budgetItems: [], debts: [], payments: [], transactions: [], goals: [], receivables: [], receivableRepayments: [], assets: [],
 });
 
 interface RefusedEntry {

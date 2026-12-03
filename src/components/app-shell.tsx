@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Banknote, CalendarDays, ChevronLeft, ChevronRight, HandCoins, LayoutDashboard, Moon, Receipt,
+  Banknote, CalendarDays, ChevronLeft, ChevronRight, HandCoins, Landmark, LayoutDashboard, Moon, Receipt,
   Settings as SettingsIcon, Sun, Target, TrendingUp, Wallet, Calculator,
 } from "lucide-react";
 import Link from "next/link";
@@ -23,6 +23,7 @@ const NAV = [
   { href: "/transactions", label: "Transactions", icon: Receipt },
   { href: "/debts", label: "Debts", icon: Wallet },
   { href: "/receivables", label: "ลูกหนี้", icon: HandCoins },
+  { href: "/net-worth", label: "ความมั่งคั่งสุทธิ", icon: Landmark },
   { href: "/simulator", label: "Payoff Simulator", icon: Calculator },
   { href: "/planner", label: "Financial Planner", icon: TrendingUp },
   { href: "/goals", label: "Savings Goals", icon: Target },

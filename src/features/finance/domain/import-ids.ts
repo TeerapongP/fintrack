@@ -19,6 +19,7 @@ export function remapIdsForImport(imported: AppState, current: AppState, makeId:
     ...imported,
     budgetItems: remapper(imported.budgetItems, current.budgetItems).rows,
     goals: remapper(imported.goals, current.goals).rows,
+    assets: remapper(imported.assets, current.assets).rows,
     transactions: remapper(imported.transactions, current.transactions).rows,
     debts: debts.rows,
     receivables: receivables.rows,

@@ -35,6 +35,7 @@ export function createEmptyState(now: Date = new Date()): AppState {
     goals: DEFAULT_GOALS.map((g, sortOrder) => ({ id: newId(), sortOrder, ...g })),
     receivables: [],
     receivableRepayments: [],
+    assets: [],
   };
 }
 
@@ -60,6 +61,7 @@ export function isBlankState(state: AppState, currentMonth: string): boolean {
     state.payments.length === 0 &&
     state.transactions.length === 0 &&
     state.receivables.length === 0 &&
-    state.receivableRepayments.length === 0
+    state.receivableRepayments.length === 0 &&
+    state.assets.length === 0
   );
 }

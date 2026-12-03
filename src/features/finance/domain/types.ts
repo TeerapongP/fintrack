@@ -121,6 +121,27 @@ export interface ReceivableRepayment {
   source: "web" | "line";
 }
 
+export type AssetCategory =
+  | "cash" | "deposit" | "money_market"
+  | "equity_fund" | "retirement_fund" | "life_insurance" | "gold" | "crypto" | "investment_other"
+  | "real_estate" | "vehicle" | "personal_other";
+
+export interface AssetValuePoint {
+  month: MonthKey;
+  valueSatang: Satang;
+}
+
+export interface Asset {
+  id: string;
+  name: string;
+  category: AssetCategory;
+  valueSatang: Satang;
+  note: string;
+  history: AssetValuePoint[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AppState {
   settings: Settings;
   budgetItems: BudgetItem[];
@@ -130,6 +151,7 @@ export interface AppState {
   goals: Goal[];
   receivables: Receivable[];
   receivableRepayments: ReceivableRepayment[];
+  assets: Asset[];
 }
 
 export type Collections = Exclude<keyof AppState, "settings">;

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ASSET_CATEGORY_IDS, MAX_ASSET_HISTORY, MAX_ASSET_NAME_LENGTH, MAX_ASSET_NOTE_LENGTH, normalizeHistory } from "./assets";
 import { tryToBangkokWallClock } from "./bangkok-time";
 import { categoryName } from "./categories";
 import { INT4_MAX, MAX_REMAINING_INSTALLMENTS, MAX_SATANG } from "./limits";
@@ -169,6 +170,17 @@ const receivableRepaymentSchema = z.object({
   source,
 });
 
+export const assetSchema = z.object({
+  id,
+  name: z.string().trim().min(1, "ต้องระบุชื่อสินทรัพย์").max(MAX_ASSET_NAME_LENGTH, `ชื่อสินทรัพย์ยาวได้ไม่เกิน ${MAX_ASSET_NAME_LENGTH} ตัวอักษร`),
+  category: z.enum(ASSET_CATEGORY_IDS, { error: "หมวดหมู่สินทรัพย์ไม่ถูกต้อง" }),
+  valueSatang: satang,
+  note: z.string().max(MAX_ASSET_NOTE_LENGTH, `หมายเหตุยาวได้ไม่เกิน ${MAX_ASSET_NOTE_LENGTH} ตัวอักษร`).default(""),
+  history: z.array(z.object({ month, valueSatang: satang })).max(MAX_ASSET_HISTORY, `ประวัติมูลค่าเก็บได้ไม่เกิน ${MAX_ASSET_HISTORY} เดือน`).default([]).transform(normalizeHistory),
+  createdAt: utcInstant,
+  updatedAt: utcInstant,
+});
+
 const baseStateSchema = z.object({
   settings: settingsSchema,
   budgetItems: z.array(budgetItemSchema).default([]),
@@ -178,6 +190,7 @@ const baseStateSchema = z.object({
   goals: z.array(goalSchema).default([]),
   receivables: z.array(receivableSchema).default([]),
   receivableRepayments: z.array(receivableRepaymentSchema).default([]),
+  assets: z.array(assetSchema).default([]),
 });
 
 const appStateSchema = baseStateSchema.superRefine((state, ctx) => {
@@ -185,6 +198,7 @@ const appStateSchema = baseStateSchema.superRefine((state, ctx) => {
   const collections = {
     budgetItems: state.budgetItems, debts: state.debts, payments: state.payments, transactions: state.transactions,
     goals: state.goals, receivables: state.receivables, receivableRepayments: state.receivableRepayments,
+    assets: state.assets,
   };
   for (const [key, list] of Object.entries(collections)) {
     const seen = new Set<string>();

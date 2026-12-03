@@ -43,6 +43,7 @@ const SOURCE_FILES = [
   "src/components/app-shell.tsx",
   "src/features/auth/login-form.tsx",
   "src/features/finance/components/settings-view.tsx",
+  "src/features/finance/components/net-worth-view.tsx",
   "src/features/finance/components/sync-provider.tsx",
   "src/features/finance/store/store-provider.tsx",
 ];
@@ -557,9 +558,9 @@ describe("SyncBadge rendering per status and backend", () => {
 
 describe("source guards over new and changed files", () => {
   it("should cover every loading route, ui loader and skeleton file when the guard list is built", () => {
-    expect(LOADING_ROUTES.length).toBe(6);
+    expect(LOADING_ROUTES.length).toBe(7);
     expect(SOURCE_FILES.filter((file) => file.includes("components/ui/")).length).toBe(5);
-    expect(SOURCE_FILES.filter((file) => file.includes("components/skeletons/")).length).toBe(4);
+    expect(SOURCE_FILES.filter((file) => file.includes("components/skeletons/")).length).toBe(5);
   });
 
   it("should not use any React effect hook in any new or changed file when sources are read", () => {

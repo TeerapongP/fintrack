@@ -103,5 +103,6 @@ export function createNov2026State(now: Date = new Date()): AppState {
     goals,
     receivables: [],
     receivableRepayments: [],
+    assets: [],
   };
 }

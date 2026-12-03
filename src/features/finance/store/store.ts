@@ -2,7 +2,8 @@
 
 import { createContext, useContext } from "react";
 import { createStore, useStore as useZustandStore, type StoreApi } from "zustand";
-import { bangkokNowISO, bangkokToday } from "../domain/bangkok-time";
+import * as assetCmd from "../domain/assets";
+import { bangkokMonth, bangkokNowISO, bangkokToday } from "../domain/bangkok-time";
 import type { MonthKey } from "../domain/dates";
 import * as cmd from "../domain/commands";
 import type { CommandResult } from "../domain/commands";
@@ -16,6 +17,7 @@ import type {
   AppState, Debt, Goal, BudgetItem, Receivable, Settings, Transaction,
 } from "../domain/types";
 import { totalDebtBalance } from "../domain/schedule";
+import { newId } from "@/lib/uuid";
 
 export interface Toast { id: number; kind: "success" | "error" | "info"; text: string }
 
@@ -77,6 +79,8 @@ export interface Store {
   removeReceivable: (id: string, force: boolean) => boolean;
   updateReceivable: (id: string, patch: rcv.ReceivablePatch) => boolean;
   voidRepayment: (id: string) => void;
+  saveAsset: (input: assetCmd.AssetInput, id?: string) => AssetSaveOutcome;
+  deleteAsset: (id: string) => boolean;
   acceptMigration: () => Promise<void>;
   postponeMigration: () => void;
   declineMigration: () => void;
@@ -85,6 +89,8 @@ export interface Store {
   localCopyJson: () => string | null;
   invalidLocalRawJson: () => string | null;
 }
+
+export type AssetSaveOutcome = { ok: true; id: string } | { ok: false; error: string; field: assetCmd.AssetField };
 
 export type FintrackStore = StoreApi<Store>;
 
@@ -98,6 +104,7 @@ export interface FintrackStoreOptions {
   rereadInvalidLocalRaw?: () => string | null;
   month?: MonthKey;
   clock?: () => string;
+  instant?: () => string;
   today?: string;
   firstRenderToday?: string;
 }
@@ -116,6 +123,7 @@ export function createFintrackStore(
 ): FintrackStore {
   const clock = options.clock ?? (options.today !== undefined ? (() => options.today as string) : bangkokToday);
   const todayAtStart = options.firstRenderToday ?? clock();
+  const instant = options.instant ?? (() => new Date().toISOString());
   let persister = null as Persister | null;
   let afterSave: () => void = () => {};
   const api = createStore<Store>()((set, get) => {
@@ -273,6 +281,25 @@ export function createFintrackStore(
         return true;
       },
       voidRepayment: (id) => mutate((s) => rcv.voidRepayment(s, id, now())),
+      saveAsset: (input, id) => {
+        syncToday();
+        const at = instant();
+        const month = bangkokMonth(new Date(at));
+        const res = id === undefined
+          ? assetCmd.addAsset(get().state, newId(), input, month, at)
+          : assetCmd.updateAsset(get().state, id, input, month, at);
+        if (!res.ok) return { ok: false, error: res.error, field: res.field };
+        if (!commit(res.state)) return { ok: false, error: REJECTED_EDIT_MESSAGE, field: "general" };
+        get().toast("success", id === undefined ? "เพิ่มสินทรัพย์แล้ว" : "แก้ไขสินทรัพย์แล้ว");
+        return { ok: true, id: res.asset.id };
+      },
+      deleteAsset: (id) => {
+        const res = assetCmd.removeAsset(get().state, id);
+        if (!res.ok) return fail(res.error);
+        if (!commit(res.state)) return false;
+        get().toast("success", "ลบสินทรัพย์แล้ว");
+        return true;
+      },
       acceptMigration: async () => {
         const offer = options.migration;
         if (!offer || get().migration !== "prompt") return;

@@ -11,7 +11,7 @@ const DELETE_CHUNK = 100;
 const PAGE = 1000;
 const MAX_PAGES = 100_000;
 const UPSERT_ORDER: ChildTable[] = [
-  "budget_items", "debts", "receivables", "goals", "transactions", "debt_payments", "receivable_repayments",
+  "budget_items", "debts", "receivables", "goals", "assets", "transactions", "debt_payments", "receivable_repayments",
 ];
 const DELETE_ORDER: ChildTable[] = [...UPSERT_ORDER].reverse();
 const SERVER_OWNED = ["line_user_id", "line_link_code", "line_link_expires_at", "line_message_id"];
@@ -141,6 +141,22 @@ async function fetchAll<T extends ChildTable>(
   throw new RepositoryError(`read ${table}`, "paging did not terminate", LOAD_MESSAGE);
 }
 
+const MISSING_TABLE_CODES = new Set(["PGRST205", "42P01"]);
+
+async function fetchAllIfPresent<T extends ChildTable>(
+  client: Client, table: T, userId: string, orderBy: string[] = [],
+): Promise<TableRow<T>[]> {
+  try {
+    return await fetchAll(client, table, userId, orderBy);
+  } catch (e) {
+    if (e instanceof RepositoryError && MISSING_TABLE_CODES.has(e.code ?? "")) {
+      console.error(`fintrack: ${table} table is missing, loading it as empty`);
+      return [];
+    }
+    throw e;
+  }
+}
+
 const TEMP_CODE_SUFFIX = /~[0-9a-f-]{36}$/i;
 
 const isTempCode = (row: { id: string; code: string }): boolean =>
@@ -170,7 +186,7 @@ async function healTempCodes(client: Client, debts: TableRow<"debts">[], notes: 
 }
 
 export async function loadState(client: Client, userId: string, notes: string[] = []): Promise<AppState | null> {
-  const [settings, budget, debtRows, payments, transactions, goals, receivables, repayments] = await Promise.all([
+  const [settings, budget, debtRows, payments, transactions, goals, receivables, repayments, assets] = await Promise.all([
     client.from("user_settings").select("*").eq("user_id", userId).maybeSingle(),
     fetchAll(client, "budget_items", userId),
     fetchAll(client, "debts", userId, ["created_at", "code"]),
@@ -179,6 +195,7 @@ export async function loadState(client: Client, userId: string, notes: string[] 
     fetchAll(client, "goals", userId, ["sort_order"]),
     fetchAll(client, "receivables", userId, ["created_at"]),
     fetchAll(client, "receivable_repayments", userId, ["received_on"]),
+    fetchAllIfPresent(client, "assets", userId, ["created_at"]),
   ]);
   check(withHttpCode(settings).error, "load user_settings");
   const debts = await healTempCodes(client, debtRows, notes);
@@ -192,6 +209,7 @@ export async function loadState(client: Client, userId: string, notes: string[] 
     goals,
     receivables,
     receivable_repayments: repayments,
+    assets,
   };
   return rowsToState(rows);
 }
@@ -226,6 +244,7 @@ const STATE_KEY = {
   transactions: "transactions",
   debt_payments: "payments",
   receivable_repayments: "receivableRepayments",
+  assets: "assets",
 } as const satisfies Record<ChildTable, keyof AppState>;
 
 function describeRow(table: SavedTable, row: Record<string, unknown> | undefined, id: string | null): string {
@@ -239,6 +258,7 @@ function describeRow(table: SavedTable, row: Record<string, unknown> | undefined
     case "goals": return `เป้าหมาย "${text("name")}"`;
     case "receivables": return `ลูกหนี้ "${text("person")}"`;
     case "receivable_repayments": return `การรับคืนวันที่ ${text("received_on")}`;
+    case "assets": return `สินทรัพย์ "${text("name")}"`;
   }
 }
 
@@ -384,7 +404,7 @@ export type KnownIds = Record<ChildTable, Set<string>>;
 
 export const emptyKnownIds = (): KnownIds => ({
   budget_items: new Set(), debts: new Set(), receivables: new Set(), goals: new Set(),
-  transactions: new Set(), debt_payments: new Set(), receivable_repayments: new Set(),
+  transactions: new Set(), debt_payments: new Set(), receivable_repayments: new Set(), assets: new Set(),
 });
 
 export function withIdsOf(known: KnownIds, state: AppState): KnownIds {
