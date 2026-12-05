@@ -132,9 +132,24 @@ export function Empty({ title, hint, action }: { title: string; hint?: string; a
   );
 }
 
+export function focusReturnTarget(opener: Element | null, body: Element | null): HTMLElement | null {
+  if (!opener || opener === body || !opener.isConnected || typeof (opener as HTMLElement).focus !== "function") return null;
+  return opener as HTMLElement;
+}
+
 export function Modal({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const pressedOnBackdrop = useRef(false);
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const [wasOpen, setWasOpen] = useState(false);
+  const [opener, setOpener] = useState<Element | null>(null);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setOpener(typeof document === "undefined" ? null : document.activeElement);
+  }
+  const attachDialog = useCallback((node: HTMLDivElement | null) => {
+    dialogRef.current = node;
+    if (node === null) focusReturnTarget(opener, document.body)?.focus();
+  }, [opener]);
   if (!open) return null;
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -161,7 +176,7 @@ export function Modal({ open, title, onClose, children }: { open: boolean; title
       onClick={(e) => { if (pressedOnBackdrop.current && e.target === e.currentTarget) onClose(); pressedOnBackdrop.current = false; }}
     >
       <div
-        ref={dialogRef}
+        ref={attachDialog}
         role="dialog"
         aria-modal="true"
         aria-label={title}

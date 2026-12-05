@@ -167,3 +167,25 @@ test("sidebar links to the net worth page", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "ความมั่งคั่งสุทธิ", level: 1 })).toBeVisible();
   await shot(page, FLOW, "09-sidebar");
 });
+
+test("keyboard: closing the asset modal returns focus to the button that opened it", async ({ page }) => {
+  await seed(page, richScenario());
+  const add = page.getByRole("button", { name: "เพิ่มสินทรัพย์", exact: true });
+  await add.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "เพิ่มสินทรัพย์" });
+  await expect(dialog.getByLabel("ชื่อสินทรัพย์")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(add).toBeFocused();
+  const edit = page.getByRole("button", { name: "แก้ไขสินทรัพย์ ทองคำแท่ง 2 บาท" });
+  await edit.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("dialog", { name: "แก้ไขสินทรัพย์" }).getByRole("button", { name: "ยกเลิก" }).click();
+  await expect(edit).toBeFocused();
+  const remove = page.getByRole("button", { name: "ลบสินทรัพย์ รถยนต์ Yaris" });
+  await remove.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("dialog", { name: "ลบสินทรัพย์" }).getByRole("button", { name: "ยกเลิก" }).click();
+  await expect(remove).toBeFocused();
+});

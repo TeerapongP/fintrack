@@ -160,7 +160,7 @@ function MigrationPrompt() {
 function Toasts() {
   const toasts = useStore((s) => s.toasts);
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[60] flex flex-col items-center gap-2 px-4 md:bottom-6" aria-live="polite">
+    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-[60] flex flex-col items-center gap-2 px-4 md:bottom-6 [:root:has([data-bulk-bar])_&]:bottom-48 md:[:root:has([data-bulk-bar])_&]:bottom-28" aria-live="polite">
       {toasts.map((t) => (
         <div key={t.id} className={cn("pointer-events-auto rounded-lg border px-4 py-2 text-sm shadow-lg",
           t.kind === "error" ? "border-danger bg-surface text-danger-text" : "border-border bg-surface")}>

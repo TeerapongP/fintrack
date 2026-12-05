@@ -1,10 +1,11 @@
 "use client";
 
-import { Pencil, Plus, Repeat, Trash2 } from "lucide-react";
+import { Pencil, Plus, Repeat, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { z } from "zod";
 import { Badge, Button, Card, CardTitle, ConfirmModal, Empty, DateInput, Field, Input, Modal, ProgressBar, Select, TimeInput, MODAL_FOOTER } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { describeSelection, retainVisible, selectAllState, selectRange, seriesIdOf, seriesIdsOf, toggleAll } from "@/components/selection";
 import { allCategories, categoryName, PAYMENT_METHODS } from "../domain/categories";
 import { transactionsInMonth } from "../domain/cashflow";
 import { transactionErrorField } from "../domain/commands";
@@ -36,6 +37,7 @@ export function TransactionsView() {
   const { state, month, summary } = useFinance();
   const upsert = useStore((s) => s.upsertTransaction);
   const remove = useStore((s) => s.deleteTransaction);
+  const removeMany = useStore((s) => s.deleteTransactions);
   const toast = useStore((s) => s.toast);
   const [q, setQ] = useState("");
   const [typeF, setTypeF] = useState("all");
@@ -44,6 +46,10 @@ export function TransactionsView() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [del, setDel] = useState<Transaction | null>(null);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const [bulkConfirm, setBulkConfirm] = useState(false);
+  const [refocusList, setRefocusList] = useState(false);
   const changeDraft = (next: Draft) => {
     if (draft) setErrors((e) => pruneChangedErrors(e, draft, next));
     setDraft(next);
@@ -57,6 +63,26 @@ export function TransactionsView() {
       (typeF === "all" || t.type === typeF) && (catF === "all" || t.categoryId === catF) &&
       (!needle || [t.note, t.paymentMethod, categoryName(state, t.categoryId), ...t.tags].join(" ").toLowerCase().includes(needle)));
   }, [state, month, q, typeF, catF, scope]);
+
+  const visibleIds = list.map((t) => t.id);
+  const visibleSelected = retainVisible(selected, visibleIds);
+  if (visibleSelected !== selected) setSelected(visibleSelected);
+  if (bulkConfirm && visibleSelected.size === 0) setBulkConfirm(false);
+  const allState = selectAllState(visibleSelected, visibleIds);
+  const chosen = list.filter((t) => visibleSelected.has(t.id));
+  const chosenSummary = describeSelection(chosen);
+  const chosenSeries = seriesIdsOf(chosen.map((t) => t.id));
+  const clearSelection = () => { setSelected(new Set()); setAnchor(null); setBulkConfirm(false); };
+  const pick = (id: string, checked: boolean, shift: boolean) => {
+    setSelected((prev) => selectRange(prev, visibleIds, shift ? anchor : null, id, checked));
+    setAnchor(id);
+  };
+  const deleteChosen = () => {
+    const removed = removeMany(chosenSeries);
+    if (removed > 0) toast("success", `ลบ ${removed} รายการแล้ว`);
+    clearSelection();
+    setRefocusList(true);
+  };
 
   function save() {
     if (!draft) return;
@@ -116,10 +142,38 @@ export function TransactionsView() {
         <Select aria-label="ช่วงเวลา" value={scope} onChange={(e) => setScope(e.target.value as "month" | "all")}><option value="month">เฉพาะเดือนที่เลือก</option><option value="all">ย้อนหลังทั้งหมด</option></Select>
       </div>
 
+      <fieldset ref={(el) => {
+        if (!el || !refocusList) return;
+        el.querySelector<HTMLElement>('input[type="checkbox"], button')?.focus();
+        setRefocusList(false);
+      }} aria-label="รายการรายรับ-รายจ่าย" className={cn("min-w-0 space-y-2", visibleSelected.size > 0 && "pb-24")} onKeyDown={(e) => { if (e.key === "Escape" && visibleSelected.size > 0) { e.stopPropagation(); clearSelection(); } }}>
       {list.length === 0 ? <Empty title="ไม่มีรายการ" hint="เริ่มบันทึกรายรับและรายจ่ายของคุณ" action={<Button variant="primary" onClick={() => { setDraft(blank()); setErrors({}); }}><Plus size={16} />เพิ่มรายการแรก</Button>} /> : (
-        <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
+        <div className="divide-y divide-border rounded-xl border border-border bg-surface">
+          <div className="flex items-center gap-2 px-3 py-1">
+            <label className="-ml-2 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-surface-2">
+              <input
+                type="checkbox"
+                aria-label={`เลือกทั้งหมด ${list.length} รายการที่แสดง`}
+                checked={allState === "all"}
+                ref={(el) => { if (el) el.indeterminate = allState === "some"; }}
+                onChange={() => { setSelected((prev) => toggleAll(prev, visibleIds)); setAnchor(null); }}
+                className="size-5 cursor-pointer accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              />
+            </label>
+            <span className="min-w-0 truncate text-xs text-muted">เลือกทั้งหมด ({list.length} รายการที่แสดง)</span>
+          </div>
+          <ul className="divide-y divide-border">
           {list.map((t) => (
             <li key={t.id} className="flex items-center gap-3 p-3">
+              <label className="-my-2 -ml-2 -mr-1 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-surface-2">
+                <input
+                  type="checkbox"
+                  aria-label={`เลือกรายการ ${categoryName(state, t.categoryId)}${t.note ? ` ${t.note}` : ""} ${formatDateTime(t.occurredAt)} ${formatTHB(t.amountSatang)}`}
+                  checked={visibleSelected.has(t.id)}
+                  onChange={(e) => pick(t.id, e.target.checked, "shiftKey" in e.nativeEvent && Boolean(e.nativeEvent.shiftKey))}
+                  className="size-5 cursor-pointer accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                />
+              </label>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{categoryName(state, t.categoryId)} {t.recurrence !== "none" ? <Repeat size={12} className="inline text-muted" /> : null}</p>
                 <p className="truncate text-xs text-muted">{formatDateTime(t.occurredAt)} · {t.paymentMethod}{t.note ? ` · ${t.note}` : ""}</p>
@@ -130,8 +184,25 @@ export function TransactionsView() {
               <button type="button" aria-label="ลบ" className="rounded-lg p-2 text-danger-text hover:bg-surface-2" onClick={() => setDel(t)}><Trash2 size={15} /></button>
             </li>
           ))}
-        </ul>
+          </ul>
+        </div>
       )}
+      <p role="status" aria-live="polite" data-testid="bulk-live" className="sr-only">{chosenSummary.text}</p>
+      {visibleSelected.size > 0 ? (
+        <div data-bulk-bar className="fixed inset-x-0 bottom-16 z-40 flex justify-center px-4 md:bottom-6 md:left-[232px]">
+          <section aria-label="จัดการรายการที่เลือก" className="flex w-full max-w-xl flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 py-2 shadow-lg">
+            <div className="min-w-0">
+              <p data-testid="bulk-count" className="text-sm font-medium">{chosenSummary.text}</p>
+              <p className="num text-xs text-muted">{chosenSummary.recurringSeries > 0 ? "สุทธิเฉพาะรายการที่แสดง" : "สุทธิ"} {formatTHB(chosenSummary.netSatang, { sign: true })}</p>
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <Button onClick={clearSelection}><X size={16} />ยกเลิกการเลือก</Button>
+              <Button variant="danger" onClick={() => setBulkConfirm(true)}><Trash2 size={16} />ลบที่เลือก</Button>
+            </div>
+          </section>
+        </div>
+      ) : null}
+      </fieldset>
 
       <Modal open={!!draft} title={draft?.id ? "แก้ไขรายการ" : "เพิ่มรายการ"} onClose={() => setDraft(null)}>
         {draft ? (
@@ -158,7 +229,10 @@ export function TransactionsView() {
           </div>
         ) : null}
       </Modal>
-      <ConfirmModal open={!!del} danger title="ลบรายการ" body={del && <>ลบรายการ {categoryName(state, del.categoryId)} {formatTHB(del.amountSatang)}? {del.recurrence !== "none" ? "รายการที่ทำซ้ำจะถูกลบทุกครั้งที่เกิดขึ้น" : ""}</>} confirmLabel="ลบ" onConfirm={() => { if (del) { remove(del.id.split("@")[0]); toast("success", "ลบรายการแล้ว"); } }} onClose={() => setDel(null)} />
+      <ConfirmModal open={bulkConfirm} danger title={`ลบ ${chosenSeries.length} รายการ`}
+        body={<>ลบรายการที่เลือก {chosenSeries.length} รายการ ไม่สามารถกู้คืนได้{chosenSummary.recurringSeries > 0 ? ` รายการที่ทำซ้ำจะถูกลบทุกครั้งที่เกิดขึ้นในทุกเดือน ไม่ใช่เฉพาะครั้งที่เลือก (${chosenSummary.recurringSeries} ชุดที่ทำซ้ำ)` : ""}</>}
+        confirmLabel={`ลบ ${chosenSeries.length} รายการ`} onConfirm={deleteChosen} onClose={() => setBulkConfirm(false)} />
+      <ConfirmModal open={!!del} danger title="ลบรายการ" body={del && <>ลบรายการ {categoryName(state, del.categoryId)} {formatTHB(del.amountSatang)}? {del.recurrence !== "none" ? "รายการที่ทำซ้ำจะถูกลบทุกครั้งที่เกิดขึ้น" : ""}</>} confirmLabel="ลบ" onConfirm={() => { if (del) { remove(seriesIdOf(del.id)); toast("success", "ลบรายการแล้ว"); } }} onClose={() => setDel(null)} />
     </div>
   );
 }

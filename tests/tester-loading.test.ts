@@ -44,6 +44,7 @@ const SOURCE_FILES = [
   "src/features/auth/login-form.tsx",
   "src/features/finance/components/settings-view.tsx",
   "src/features/finance/components/net-worth-view.tsx",
+  "src/features/finance/components/transactions-view.tsx",
   "src/features/finance/components/sync-provider.tsx",
   "src/features/finance/store/store-provider.tsx",
 ];

@@ -27,9 +27,19 @@ export function TransactionSkeleton() {
         <Skeleton className="h-10 rounded-lg" />
         <Skeleton className="h-10 rounded-lg" />
       </div>
-      <ul aria-hidden="true" className="divide-y divide-border rounded-xl border border-border bg-surface">
+      <div aria-hidden="true" className="divide-y divide-border rounded-xl border border-border bg-surface">
+        <div className="flex items-center gap-2 px-3 py-1">
+          <div className="-ml-2 flex size-10 shrink-0 items-center justify-center">
+            <Skeleton className="size-5 rounded" />
+          </div>
+          <Skeleton className="h-4 w-40 max-w-full" />
+        </div>
+        <ul className="divide-y divide-border">
         {ROWS.map((row) => (
           <li key={row} className="flex items-center gap-3 p-3">
+            <div className="-my-2 -ml-2 -mr-1 flex size-10 shrink-0 items-center justify-center">
+              <Skeleton className="size-5 rounded" />
+            </div>
             <div className="min-w-0 flex-1 space-y-1">
               <Skeleton className="h-5 w-32 max-w-full" />
               <Skeleton className="h-4 w-56 max-w-full" />
@@ -39,7 +49,8 @@ export function TransactionSkeleton() {
             <Skeleton className="size-[31px] shrink-0 rounded-lg" />
           </li>
         ))}
-      </ul>
+        </ul>
+      </div>
     </SkeletonRegion>
   );
 }

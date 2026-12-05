@@ -69,6 +69,7 @@ export interface Store {
   updateSettings: (patch: Partial<Settings>) => void;
   upsertTransaction: (tx: Transaction) => string | null;
   deleteTransaction: (id: string) => void;
+  deleteTransactions: (ids: readonly string[]) => number;
   upsertDebt: (d: Debt) => void;
   deleteDebt: (id: string) => void;
   upsertGoal: (g: Goal) => void;
@@ -233,6 +234,14 @@ export function createFintrackStore(
         return null;
       },
       deleteTransaction: (id) => mutate((s) => ({ ...s, transactions: s.transactions.filter((t) => t.id !== id) })),
+      deleteTransactions: (ids) => {
+        const doomed = new Set(ids);
+        const current = get().state;
+        const kept = current.transactions.filter((t) => !doomed.has(t.id));
+        const removed = current.transactions.length - kept.length;
+        if (removed === 0) return 0;
+        return commit({ ...current, transactions: kept }) ? removed : 0;
+      },
       upsertDebt: (d) =>
         mutate((s) => {
           const isNew = !s.debts.some((x) => x.id === d.id);
