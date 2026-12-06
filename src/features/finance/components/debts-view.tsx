@@ -131,7 +131,7 @@ export function DebtsView() {
                     {canPay ? <Button size="sm" variant="primary" onClick={() => setAction({ kind: "pay", debt: d })}><CheckCircle2 size={14} />Mark as Paid</Button> : null}
                     {slot?.status === "paid" ? <Button size="sm" onClick={() => setAction({ kind: "undo", debt: d })}><Undo2 size={14} />Undo</Button> : null}
                     {canPay ? <Button size="sm" onClick={() => setAction({ kind: "payoff", debt: d })}>Pay Off</Button> : null}
-                    {canPay && d.allowPartial ? <Button size="sm" onClick={() => setAction({ kind: "partial", debt: d })}>ชำระบางส่วน</Button> : null}
+                    {canPay ? <Button size="sm" onClick={() => setAction({ kind: "partial", debt: d })}>ชำระบางส่วน</Button> : null}
                     <div className="flex gap-1.5">
                       <Button size="sm" variant="ghost" onClick={() => setAction({ kind: "history", debt: d })}><History size={14} />ประวัติ</Button>
                       <Button size="sm" variant="ghost" aria-label="แก้ไขหนี้" onClick={() => openEdit(d)}><Pencil size={14} /></Button>
@@ -173,7 +173,7 @@ export function DebtsView() {
         {a && sum ? (
           <div className="grid gap-3 text-sm">
             <p>{a.debt.name} คงเหลือ {formatTHB(sum.balance)}</p>
-            <Field label="จำนวนเงิน (บาท)"><Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+            <Field label="ยอดที่จ่ายเพิ่ม (บาท)"><Input inputMode="decimal" placeholder="เช่น 500" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
             <div className={MODAL_FOOTER}><Button onClick={close}>ยกเลิก</Button><Button variant="primary" onClick={() => {
               const v = parseBahtInput(amount);
               if (v === null) { store.toast("error", "จำนวนเงินไม่ถูกต้อง"); return; }

@@ -69,7 +69,6 @@ export function partialPay(
 ): CommandResult {
   const debt = findDebt(state, debtId);
   if (!debt) return fail("ไม่พบรายการหนี้");
-  if (!debt.allowPartial) return fail("รายการนี้ไม่รองรับการชำระบางส่วน");
   if (!Number.isInteger(amountSatang) || amountSatang <= 0) return fail("จำนวนเงินไม่ถูกต้อง");
   const balance = debtBalance(debt, state.payments);
   if (amountSatang > balance) return fail("จำนวนเงินเกินยอดคงเหลือ");
