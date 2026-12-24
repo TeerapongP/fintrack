@@ -3,6 +3,7 @@
 import { ChevronDown, CircleHelp, CreditCard, Landmark, ShoppingBag, WalletCards, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { addMonths, monthLabel, type MonthKey } from "../domain/dates";
 import { formatTHB } from "../domain/money";
 import { summarizeDebt } from "../domain/schedule";
 import { providerOf } from "../domain/debt-provider";
@@ -69,11 +70,12 @@ function groupProgress(items: DebtItemRow[]): number {
   return total > 0 ? Math.min(100, Math.max(0, (done / total) * 100)) : 0;
 }
 
-export function buildDebtOverview(state: Pick<AppState, "debts" | "payments">): DebtOverview {
+export function buildDebtOverview(state: Pick<AppState, "debts" | "payments">, assumePaidThrough?: MonthKey): DebtOverview {
   const byKey = new Map<string, { term: DebtTerm; label: string; uncategorized: boolean; items: DebtItemRow[] }>();
   for (const debt of state.debts) {
-    const s = summarizeDebt(debt, state.payments);
-    if (s.balance <= 0) continue;
+    const s = summarizeDebt(debt, state.payments, assumePaidThrough);
+    const dueThisMonth = assumePaidThrough ? summarizeDebt(debt, state.payments, addMonths(assumePaidThrough, -1)) : s;
+    if (dueThisMonth.balance <= 0) continue;
     const provider = providerOf(debt);
     const uncategorized = provider === null;
     const term: DebtTerm = debt.shortTerm ? "short" : "long";
@@ -130,10 +132,11 @@ function Metric({ label, value, hint }: { label: string; value: string; hint?: s
   );
 }
 
-export function DebtSummary({ state, monthlyIncome }: { state: Pick<AppState, "debts" | "payments">; monthlyIncome: number }) {
-  const overview = buildDebtOverview(state);
+export function DebtSummary({ state, monthlyIncome, assumePaidThrough }: { state: Pick<AppState, "debts" | "payments">; monthlyIncome: number; assumePaidThrough?: MonthKey }) {
+  const overview = buildDebtOverview(state, assumePaidThrough);
+  const actualBalance = assumePaidThrough ? buildDebtOverview(state).totalBalance : null;
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  if (overview.groups.length === 0) return null;
+  if (overview.groups.length === 0 && !actualBalance) return null;
 
   const toggle = (key: string) => setOpen((prev) => {
     const next = new Set(prev);
@@ -145,8 +148,9 @@ export function DebtSummary({ state, monthlyIncome }: { state: Pick<AppState, "d
   return (
     <section aria-label="สรุปหนี้ที่เหลือ" className="space-y-3">
       <div className="min-w-0 rounded-xl border border-border bg-surface p-4 sm:p-5">
-        <p className="text-xs text-muted">หนี้คงเหลือทั้งหมด</p>
+        <p className="text-xs text-muted">{assumePaidThrough ? `คาดว่าหนี้คงเหลือสิ้นเดือน${monthLabel(assumePaidThrough)}` : "หนี้คงเหลือทั้งหมด"}</p>
         <p className="num mt-1 text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">{formatTHB(overview.totalBalance)}</p>
+        {actualBalance === null ? null : <p className="num mt-1 text-xs text-muted">ถ้าจ่ายครบตามงวด · ยอดจริงตอนนี้ {formatTHB(actualBalance)}</p>}
         <div className="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 border-t border-border pt-4 sm:grid-cols-3">
           <Metric label="ค่างวดรวมต่อเดือน" value={formatTHB(overview.totalMonthly)} />
           <Metric label="รายการที่ยังผ่อนอยู่" value={`${overview.activeCount} รายการ`} />
@@ -195,28 +199,28 @@ export function DebtSummary({ state, monthlyIncome }: { state: Pick<AppState, "d
           const panelId = `debt-group-${g.term}-${g.items.map((i) => i.debt.id).join("-")}`;
           return (
             <div key={g.key} className="min-w-0 rounded-xl border border-border bg-surface">
-              <button type="button" aria-expanded={isOpen} aria-controls={panelId} onClick={() => toggle(g.key)}
-                className="w-full rounded-xl p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">
-                <div className="flex items-start gap-3">
+              <div className="relative rounded-xl p-4 has-[button:focus-visible]:ring-2 has-[button:focus-visible]:ring-accent">
+                <button type="button" aria-expanded={isOpen} aria-controls={panelId} onClick={() => toggle(g.key)}
+                  className="flex w-full items-start gap-3 text-left outline-none after:absolute after:inset-0">
                   <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", ACCENT[g.accent].tile)}><Icon size={18} aria-hidden /></span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{g.label}</p>
                     <p className="text-xs text-muted">{g.items.length} รายการที่ผ่อนอยู่</p>
-                    <p className="text-[11px] text-muted" title={`คิดเป็น ${formatShare(g.share)} ของหนี้ทั้งหมด`}>คิดเป็น {formatShare(g.share)} ของหนี้ทั้งหมด</p>
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="num font-semibold">{formatTHB(g.balance)}</p>
                     <p className="num text-xs text-muted">{formatTHB(g.monthly)}/เดือน</p>
                   </div>
                   <ChevronDown size={16} aria-hidden className={cn("mt-1 shrink-0 text-muted transition-transform", isOpen && "rotate-180")} />
-                </div>
+                </button>
+                <p className="mt-1 text-[11px] text-muted" title={`คิดเป็น ${formatShare(g.share)} ของหนี้ทั้งหมด`}>คิดเป็น {formatShare(g.share)} ของหนี้ทั้งหมด</p>
                 <div className="mt-3 flex items-center gap-2">
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2" role="img" aria-label={`ผ่อนแล้ว ${formatShare(g.progress)}`}>
                     <div className={cn("h-full rounded-full", ACCENT[g.accent].bar)} style={{ width: `${g.progress}%` }} />
                   </div>
                   <span className="num shrink-0 text-right text-xs text-muted">ผ่อนแล้ว {formatShare(g.progress)}</span>
                 </div>
-              </button>
+              </div>
               {isOpen ? (
                 <ul id={panelId} className="divide-y divide-border border-t border-border px-4">
                   {g.items.map((i) => (

@@ -237,9 +237,9 @@ export function PlannerView() {
 
       <Card className="p-0">
         <div className="p-4 pb-0"><CardTitle>ตารางแผนรายเดือน ({FORECAST_MONTHS} เดือน)</CardTitle></div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto md:max-h-[36rem] md:overflow-y-auto">
           <table className="num w-full min-w-max border-collapse text-sm">
-            <thead>
+            <thead className="sticky top-0 z-20 bg-surface">
               <tr className="border-b border-border text-xs text-muted">
                 <th className="sticky left-0 z-10 bg-surface px-3 py-2 text-left font-medium">เดือน</th>
                 {cols.map((c) => <th key={c.label} className={th}>{c.label}</th>)}

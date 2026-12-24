@@ -72,13 +72,13 @@ export function unpaidSlots(debt: Debt, payments: DebtPayment[]): Slot[] {
 
 export function totalDebtBalance(
   state: Pick<AppState, "debts" | "payments">,
-  opts: { shortTermOnly?: boolean } = {},
+  opts: { shortTermOnly?: boolean; assumePaidThrough?: MonthKey } = {},
 ): Satang {
   const grouped = paymentsByDebt(state.payments);
   return sumSatang(
     state.debts
       .filter((d) => !opts.shortTermOnly || d.shortTerm)
-      .map((d) => debtBalance(d, grouped.get(d.id) ?? [])),
+      .map((d) => summarizeDebt(d, grouped.get(d.id) ?? [], opts.assumePaidThrough).balance),
   );
 }
 
@@ -144,8 +144,10 @@ export interface DebtSummary {
   nextUnpaidMonth: MonthKey | null;
 }
 
-export function summarizeDebt(debt: Debt, payments: DebtPayment[]): DebtSummary {
-  const slots = debtSlots(debt, payments);
+export function summarizeDebt(debt: Debt, payments: DebtPayment[], assumePaidThrough?: MonthKey): DebtSummary {
+  const slots = debtSlots(debt, payments).map((s) =>
+    assumePaidThrough && s.status === "unpaid" && s.month <= assumePaidThrough ? { ...s, status: "paid" as const } : s,
+  );
   const unpaid = slots.filter((s) => s.status === "unpaid");
   const total = debt.totalInstallments ?? debt.remainingInstallments;
   const paidBefore = total - debt.remainingInstallments;

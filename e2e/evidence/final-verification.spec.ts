@@ -1,6 +1,6 @@
 import path from "node:path";
 import { type Locator, type Page } from "@playwright/test";
-import { openApp } from "../helpers";
+import { E2E_NOW, openApp } from "../helpers";
 import { expect, go, projectName, setTheme, shot, test, type Theme } from "./support";
 
 const FLOW = "final-verification";
@@ -246,6 +246,7 @@ for (const width of [320, 375]) {
 }
 
 test("[M] Overview Expense Breakdown pie is a full pie once the animation has finished", async ({ page }) => {
+  await page.clock.install({ time: E2E_NOW });
   await openApp(page, "/", { clock: false });
   await patchState(
     page,

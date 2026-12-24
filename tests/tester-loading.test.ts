@@ -31,7 +31,7 @@ const read = (relative: string) => readFileSync(join(ROOT, relative), "utf8");
 const html = (component: unknown, props?: Record<string, unknown>) => renderToStaticMarkup(createElement(component as ComponentType<Record<string, unknown>>, props ?? {}));
 const textOf = (markup: string) => markup.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 const count = (haystack: string, needle: string | RegExp) => (typeof needle === "string" ? haystack.split(needle).length - 1 : (haystack.match(needle) ?? []).length);
-const listTsx = (relativeDir: string): string[] => readdirSync(join(ROOT, relativeDir), { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? listTsx(join(relativeDir, entry.name)) : entry.name.endsWith(".tsx") ? [join(relativeDir, entry.name)] : []));
+const listTsx = (relativeDir: string): string[] => readdirSync(join(ROOT, relativeDir), { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? listTsx(join(relativeDir, entry.name)) : entry.name.endsWith(".tsx") ? [join(relativeDir, entry.name).replaceAll("\\", "/")] : []));
 
 const LOADING_ROUTES = listTsx("src/app").filter((file) => file.endsWith("loading.tsx"));
 const SOURCE_FILES = [
@@ -597,8 +597,8 @@ describe("source guards over new and changed files", () => {
 
   it("should keep the overview page reachable at the root URL when the route group is read", () => {
     const files = listTsx("src/app");
-    expect(files).toContain(join("src/app/(app)/(overview)", "page.tsx"));
-    expect(files).not.toContain(join("src/app/(app)", "page.tsx"));
+    expect(files).toContain("src/app/(app)/(overview)/page.tsx");
+    expect(files).not.toContain("src/app/(app)/page.tsx");
   });
 
   it("should register animate-reveal with a 200ms delay and both keyframes in the stylesheet when css is read", () => {

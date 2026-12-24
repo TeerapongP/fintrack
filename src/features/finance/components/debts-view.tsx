@@ -42,7 +42,8 @@ const debtSchema = z.object({
 }).refine((v) => v.total === "" || +v.total >= +v.remaining, { path: ["total"], message: "งวดทั้งหมดต้องไม่น้อยกว่างวดที่เหลือ" });
 
 export function DebtsView() {
-  const { state, month, summary } = useFinance();
+  const { state, month, currentMonth, summary } = useFinance();
+  const assumePaidThrough = month > currentMonth ? month : undefined;
   const store = useStore();
   const [action, setAction] = useState<Action>(null);
   const [amount, setAmount] = useState("");
@@ -97,22 +98,25 @@ export function DebtsView() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-lg font-semibold">หนี้สิน</h1>
-          <p className="text-xs text-muted">หนี้ระยะสั้นคงเหลือ <span className="num font-medium text-foreground">{formatTHB(totalDebtBalance(state, { shortTermOnly: true }))}</span></p>
+          <p className="text-xs text-muted">{assumePaidThrough ? "คาดว่าหนี้ระยะสั้นคงเหลือ " : "หนี้ระยะสั้นคงเหลือ "}<span className="num font-medium text-foreground">{formatTHB(totalDebtBalance(state, { shortTermOnly: true, assumePaidThrough }))}</span></p>
         </div>
         <Button variant="primary" onClick={() => openEdit()}><Plus size={16} />เพิ่มหนี้</Button>
       </div>
 
-      <DebtSummary state={state} monthlyIncome={summary.incomeSatang} />
+      <DebtSummary state={state} monthlyIncome={summary.incomeSatang} assumePaidThrough={assumePaidThrough} />
 
       {state.debts.length === 0 ? <Empty title="ยังไม่มีรายการหนี้" hint="เพิ่มหนี้ผ่อนชำระของคุณเพื่อติดตามยอดคงเหลือและกำหนดชำระ" action={<Button variant="primary" onClick={() => openEdit()}><Plus size={16} />เพิ่มหนี้รายการแรก</Button>} /> : groups.map((g) => (
         <section key={g.id} className="space-y-2">
           <h2 className="text-sm font-semibold text-muted">{g.label}</h2>
           <div className="grid gap-3 md:grid-cols-2">
             {state.debts.filter((d) => d.group === g.id).map((d) => {
-              const s = summarizeDebt(d, state.payments);
-              const st = STATUS[debtStatus(d, state.payments, month)];
+              const actual = summarizeDebt(d, state.payments);
+              const s = assumePaidThrough ? summarizeDebt(d, state.payments, assumePaidThrough) : actual;
+              const st = assumePaidThrough && actual.balance > 0
+                ? s.balance === 0 ? { label: "คาดว่าปิดหนี้แล้ว", tone: "ok" as const } : { label: "คาดการณ์", tone: "muted" as const }
+                : STATUS[debtStatus(d, state.payments, month)];
               const slot = debtSlots(d, state.payments).find((x) => x.month === month);
-              const canPay = s.balance > 0 && !!debtSlots(d, state.payments).find((x) => x.status === "unpaid");
+              const canPay = actual.balance > 0 && !!debtSlots(d, state.payments).find((x) => x.status === "unpaid");
               return (
                 <Card key={d.id} className={s.balance === 0 ? "opacity-70" : ""}>
                   <div className="flex items-start justify-between gap-2">
@@ -120,9 +124,11 @@ export function DebtsView() {
                     <Badge tone={st.tone}>{st.label}</Badge>
                   </div>
                   <p className="num mt-2 text-xl font-semibold">{formatTHB(s.balance)}</p>
+                  {assumePaidThrough ? <p className="num text-xs text-muted">ยอดจริงตอนนี้ {formatTHB(actual.balance)}</p>
+                    : month === currentMonth && slot?.status === "unpaid" ? <p className="num text-xs text-muted">จ่ายงวดเดือนนี้แล้วจะเหลือ {formatTHB(summarizeDebt(d, state.payments, month).balance)}</p> : null}
                   <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-muted">
                     <dt>ค่างวด/เดือน</dt><dd className="num text-right text-foreground">{formatTHB(d.monthlyPaymentSatang)}</dd>
-                    <dt>ชำระแล้ว / เหลือ</dt><dd className="text-right text-foreground">{s.paidInstallments} / {s.remainingInstallments} งวด</dd>
+                    <dt>{assumePaidThrough ? "คาดว่าชำระแล้ว / เหลือ" : "ชำระแล้ว / เหลือ"}</dt><dd className="text-right text-foreground">{s.paidInstallments} / {s.remainingInstallments} งวด</dd>
                     <dt>วันครบกำหนด</dt><dd className="text-right text-foreground">{d.dueDay ? `ทุกวันที่ ${d.dueDay}` : "ยังไม่ระบุ"}</dd>
                     <dt>คาดว่าผ่อนหมด</dt><dd className="text-right text-foreground">{s.payoffMonth ? monthLabel(s.payoffMonth) : "-"}</dd>
                   </dl>
@@ -131,7 +137,7 @@ export function DebtsView() {
                     {canPay ? <Button size="sm" variant="primary" onClick={() => setAction({ kind: "pay", debt: d })}><CheckCircle2 size={14} />Mark as Paid</Button> : null}
                     {slot?.status === "paid" ? <Button size="sm" onClick={() => setAction({ kind: "undo", debt: d })}><Undo2 size={14} />Undo</Button> : null}
                     {canPay ? <Button size="sm" onClick={() => setAction({ kind: "payoff", debt: d })}>Pay Off</Button> : null}
-                    {canPay ? <Button size="sm" onClick={() => setAction({ kind: "partial", debt: d })}>ชำระบางส่วน</Button> : null}
+                    {canPay && d.allowPartial ? <Button size="sm" onClick={() => setAction({ kind: "partial", debt: d })}>ชำระบางส่วน</Button> : null}
                     <div className="flex gap-1.5">
                       <Button size="sm" variant="ghost" onClick={() => setAction({ kind: "history", debt: d })}><History size={14} />ประวัติ</Button>
                       <Button size="sm" variant="ghost" aria-label="แก้ไขหนี้" onClick={() => openEdit(d)}><Pencil size={14} /></Button>

@@ -2,6 +2,7 @@
 
 import { CalendarDays, X } from "lucide-react";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { createContext, type ButtonHTMLAttributes, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type SelectHTMLAttributes, useCallback, useContext, useId, useRef, useState } from "react";
 import { bangkokToday } from "@/features/finance/domain/bangkok-time";
 import { formatDate, formatMonthSlash, monthOf, parseDMY, parseMonthSlash } from "@/features/finance/domain/dates";
@@ -168,7 +169,7 @@ export function Modal({ open, title, onClose, children }: { open: boolean; title
     }
   };
 
-  return (
+  const overlay = (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden overscroll-contain bg-black/60 p-4"
       onMouseDown={(e) => { pressedOnBackdrop.current = e.target === e.currentTarget; }}
@@ -193,6 +194,7 @@ export function Modal({ open, title, onClose, children }: { open: boolean; title
       </div>
     </div>
   );
+  return typeof document === "undefined" ? overlay : createPortal(overlay, document.body);
 }
 
 export const MODAL_FOOTER = "flex flex-wrap justify-end gap-2 [&>button]:max-w-full [&>button]:whitespace-normal";
@@ -554,7 +556,7 @@ export function CheckRow({
   children?: ReactNode;
 }) {
   return (
-    <div className={cn("rounded-lg border transition-colors", checked ? "border-accent bg-accent-soft/50" : "border-border bg-surface", disabled && "opacity-50")}>
+    <div className={cn("rounded-lg border transition-colors", checked ? "border-accent/60 bg-accent-soft/50" : "border-border bg-surface", disabled && "opacity-50")}>
       <label className={cn("flex min-h-11 items-center gap-3 px-3 py-2 text-sm", disabled ? "cursor-not-allowed" : "cursor-pointer")}>
         <input
           type="checkbox"
